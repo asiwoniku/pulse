@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../demo_data.dart';
+import '../maps/map_config.dart';
+import '../maps/maplibre_map_view.dart';
+import '../screens/location_selection_screen.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -201,10 +204,35 @@ class _OrderCard extends StatelessWidget {
   }
 }
 
-class _OrderDetails extends StatelessWidget {
+class _OrderDetails extends StatefulWidget {
   const _OrderDetails({required this.order});
 
   final PulseOrder order;
+
+  @override
+  State<_OrderDetails> createState() => _OrderDetailsState();
+}
+
+class _OrderDetailsState extends State<_OrderDetails> {
+  LatLng? _selectedPoint;
+
+  Future<void> _selectOnMap(BuildContext context, {required bool isPickup}) async {
+    final start = _selectedPoint ?? kLagosCenter;
+    final result = await Navigator.of(context).push<LocationSelectionResult>(
+      MaterialPageRoute(
+        builder: (_) => LocationSelectionScreen(
+          title: isPickup ? 'Pickup location' : 'Destination location',
+          initialPoint: start,
+          isPickup: isPickup,
+        ),
+      ),
+    );
+    if (result != null && mounted) {
+      setState(() {
+        _selectedPoint = LatLng(result.latitude, result.longitude);
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -219,13 +247,13 @@ class _OrderDetails extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    order.reference,
+                    widget.order.reference,
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
-                StatusPill(order.status),
+                StatusPill(widget.order.status),
               ],
             ),
             const SizedBox(height: 16),
@@ -237,28 +265,88 @@ class _OrderDetails extends StatelessWidget {
             _DetailLine(
               icon: Icons.person_outline_rounded,
               label: 'Customer',
-              value: order.customer,
+              value: widget.order.customer,
             ),
             _DetailLine(
               icon: Icons.local_shipping_outlined,
               label: 'Service',
-              value: order.service,
+              value: widget.order.service,
             ),
             _DetailLine(
               icon: Icons.radio_button_checked_rounded,
               label: 'Pickup',
-              value: order.pickup,
+              value: widget.order.pickup,
             ),
             _DetailLine(
               icon: Icons.location_on_outlined,
               label: 'Destination',
-              value: order.destination,
+              value: widget.order.destination,
             ),
             _DetailLine(
               icon: Icons.payments_outlined,
               label: 'Amount',
-              value: order.amount,
+              value: widget.order.amount,
             ),
+            const SizedBox(height: 17),
+            const SectionTitle(
+              'Map',
+              subtitle: 'View and adjust pickup / destination on the map.',
+            ),
+            const SizedBox(height: 10),
+            PulseMapPlaceholder(
+              height: 200,
+              message: 'Sample orders use text locations. Select on map to set coordinates.',
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => _selectOnMap(context, isPickup: true),
+                    icon: const Icon(Icons.radio_button_checked_rounded, size: 18),
+                    label: const Text('Set pickup on map'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => _selectOnMap(context, isPickup: false),
+                    icon: const Icon(Icons.location_on_outlined, size: 18),
+                    label: const Text('Set destination on map'),
+                  ),
+                ),
+              ],
+            ),
+            if (_selectedPoint != null) ...[
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: pulseMint,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.location_on_rounded,
+                      color: pulseTeal,
+                      size: 18,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Selected: ${_selectedPoint!.latitude.toStringAsFixed(5)}, ${_selectedPoint!.longitude.toStringAsFixed(5)}',
+                        style: const TextStyle(
+                          color: pulseTeal,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 12),
             SizedBox(
               width: double.infinity,

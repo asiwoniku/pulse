@@ -45,6 +45,11 @@ dependencies:
   # This is why Google sign-in does not need a copy of Google's SDK in the app.
   url_launcher: ^6.3.1
 
+  # MapLibre Flutter map renderer for Pulse-owned maps (Nigeria/Lagos initial region).
+  # Renderer only; no bundled tile server. Tiles come from the Pulse maps tile
+  # endpoint configured via PulseConfig.
+  maplibre_gl: ^0.7.1
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

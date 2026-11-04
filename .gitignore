@@ -71,3 +71,4 @@ dist/
 *.tsbuildinfo
 .env.local
 .env.*.local
+partner-web/release/

@@ -22,8 +22,20 @@ function createWindow() {
   if (fs.existsSync(indexPath)) {
     mainWindow.loadFile(indexPath);
   } else {
-    // Fallback: load from file system
-    mainWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
+    // Dev fallback: serve from the vite dev server via page URL.
+    // In production, the built bundle is always present.
+    const isDev = process.env.NODE_ENV !== 'production';
+    if (isDev) {
+      mainWindow.loadURL('http://localhost:5173');
+      mainWindow.webContents.openDevTools();
+    } else {
+      // Fallback to file system if the build directory is unavailable.
+      if (fs.existsSync(path.join(__dirname, '..', 'dist', 'index.html'))) {
+        mainWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
+      } else {
+        mainWindow.loadURL('data:text/html,<html><body><h1>Pulse Partner</h1><p>Map data and interactions require network access.</p></body></html>');
+      }
+    }
   }
 
   mainWindow.on('closed', () => {

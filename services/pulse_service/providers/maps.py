@@ -396,3 +396,93 @@ def _shape(provider: str, km: float, minutes: float) -> dict[str, Any]:
         "mode": "provider_route",
         "note": "Road routing from the configured provider.",
     }
+
+
+def reverse(cfg: Config, lat: float, lng: float) -> dict[str, Any]:
+    """Reverse geocode a coordinate into a human-readable label.
+
+    Nominatim's reverse endpoint returns the nearest addressable object. Coverage
+    for informal Nigerian addresses varies, so callers must allow manual pin
+    correction and landmark input when the result is weak.
+    """
+    provider = cfg.maps_provider
+    if provider == "nominatim":
+        return _reverse_nominatim(cfg, lat, lng)
+    if provider == "mapbox":
+        return _reverse_mapbox(cfg, lat, lng)
+    raise ServiceError(
+        f"Reverse geocoding is not supported for provider {provider!r}. "
+        "Set MAPS_PROVIDER=nominatim or mapbox.",
+        status=501,
+        source="maps",
+    )
+
+
+def _reverse_nominatim(cfg: Config, lat: float, lng: float) -> dict[str, Any]:
+    user_agent = cfg.get("NOMINATIM_USER_AGENT")
+    if not user_agent:
+        raise unconfigured("maps:nominatim", ["NOMINATIM_USER_AGENT"])
+    _throttle_nominatim()
+    status, body = http_json(
+        "GET",
+        "https://nominatim.openstreetmap.org/reverse",
+        provider="maps:nominatim",
+        headers={"User-Agent": user_agent},
+        query={
+            "lat": lat,
+            "lon": lng,
+            "format": "jsonv2",
+            "zoom": 18,
+            "addressdetails": 1,
+        },
+    )
+    if status != 200 or not isinstance(body, dict):
+        raise ServiceError(
+            f"Nominatim reverse geocode failed (status {status}).",
+            status=502,
+            source="maps:nominatim",
+        )
+    address = body.get("address") or {}
+    return {
+        "provider": "nominatim",
+        "latitude": lat,
+        "longitude": lng,
+        "label": body.get("display_name") or f"{lat:.5f}, {lng:.5f}",
+        "components": {
+            "house_number": address.get("house_number"),
+            "road": address.get("road"),
+            "suburb": address.get("suburb"),
+            "city": address.get("city") or address.get("town"),
+            "state": address.get("state"),
+            "postcode": address.get("postcode"),
+            "country": address.get("country"),
+        },
+        "confidence": body.get("importance"),
+    }
+
+
+def _reverse_mapbox(cfg: Config, lat: float, lng: float) -> dict[str, Any]:
+    token = _token(cfg, "MAPBOX_ACCESS_TOKEN", "mapbox", "MAPS_API_KEY")
+    status, body = http_json(
+        "GET",
+        f"https://api.mapbox.com/geocoding/v5/mapbox.places/{lng},{lat}.json",
+        provider="maps:mapbox",
+        query={"access_token": token, "limit": 1},
+    )
+    features = ((body or {}).get("features") or [])
+    if status != 200 or not features:
+        raise ServiceError(
+            f"Mapbox reverse geocode failed (status {status}).",
+            status=502,
+            source="maps:mapbox",
+        )
+    feature = features[0]
+    centre = feature.get("center") or [lng, lat]
+    return {
+        "provider": "mapbox",
+        "latitude": centre[1],
+        "longitude": centre[0],
+        "label": feature.get("place_name") or f"{lat:.5f}, {lng:.5f}",
+        "components": {},
+        "confidence": None,
+    }

@@ -250,6 +250,140 @@ def _route_eta(request: Request) -> tuple[int, Any]:
     return 200, {**result, "origin": origin_point, "destination": destination_point}
 
 
+@route("GET /api/maps/search")
+def _maps_search(request: Request) -> tuple[int, Any]:
+    q = str(request.query.get("q") or "").strip()
+    if len(q) < 3:
+        return 200, {
+            "results": [],
+            "note": "Type at least 3 characters to search.",
+            "provider": request.cfg.maps_provider,
+        }
+    try:
+        raw_limit = request.query.get("limit")
+        limit = int(raw_limit) if raw_limit is not None else 8
+    except (TypeError, ValueError):
+        limit = 8
+    limit = max(1, min(limit, 25))
+    provider_result = maps.suggest(request.cfg, q, limit)
+    candidates = provider_result.get("candidates") or []
+    results = [
+        {
+            "id": f"{c.get('provider','osm')}:{c.get('lat')}:{c.get('lng')}",
+            "label": c.get("label") or q,
+            "latitude": float(c.get("lat", 0)),
+            "longitude": float(c.get("lng", 0)),
+            "source": c.get("provider", "osm"),
+            "confidence": None,
+            "metadata": {"kind": c.get("kind", "place")},
+        }
+        for c in candidates
+        if c.get("lat") is not None and c.get("lng") is not None
+    ]
+    return 200, {
+        "results": results,
+        "note": provider_result.get("note"),
+        "provider": provider_result.get("provider", "osm"),
+    }
+
+
+@route("GET /api/maps/reverse")
+def _maps_reverse(request: Request) -> tuple[int, Any]:
+    lat_raw = request.query.get("lat")
+    lng_raw = request.query.get("lng")
+    try:
+        lat = float(lat_raw)
+        lng = float(lng_raw)
+    except (TypeError, ValueError):
+        raise ServiceError(
+            "lat and lng must be valid numbers.", source="maps", status=400
+        )
+    if not -90 <= lat <= 90 or not -180 <= lng <= 180:
+        raise ServiceError(
+            "Coordinate out of range.", source="maps", status=400
+        )
+    result = maps.reverse(request.cfg, lat, lng)
+    return 200, {
+        "label": result.get("label") or f"{lat:.5f}, {lng:.5f}",
+        "latitude": result.get("latitude", lat),
+        "longitude": result.get("longitude", lng),
+        "source": result.get("provider", "osm"),
+        "components": result.get("components", {}),
+        "confidence": result.get("confidence"),
+    }
+
+
+@route("POST /api/maps/route")
+def _maps_route(request: Request) -> tuple[int, Any]:
+    body = request.body
+    origin = body.get("origin") or {}
+    destination = body.get("destination") or {}
+    profile = str(body.get("profile") or "motorcycle").strip()
+    try:
+        origin_lat = float(origin.get("latitude"))
+        origin_lng = float(origin.get("longitude"))
+        dest_lat = float(destination.get("latitude"))
+        dest_lng = float(destination.get("longitude"))
+    except (TypeError, ValueError):
+        raise ServiceError(
+            "origin and destination must each have latitude and longitude numbers.",
+            source="maps",
+            status=400,
+        )
+    for label, la, lo in (
+        ("origin", origin_lat, origin_lng),
+        ("destination", dest_lat, dest_lng),
+    ):
+        if not -90 <= la <= 90 or not -180 <= lo <= 180:
+            raise ServiceError(
+                f"{label} coordinate out of range.", source="maps", status=400
+            )
+    origin_point = {"lat": origin_lat, "lng": origin_lng}
+    destination_point = {"lat": dest_lat, "lng": dest_lng}
+    result = maps.route(request.cfg, origin_point, destination_point)
+    geometry = {
+        "type": "LineString",
+        "coordinates": [[origin_lng, origin_lat], [dest_lng, dest_lat]],
+    }
+    warnings = []
+    if profile == "motorcycle" and result.get("provider") not in {"osrm", "mapbox"}:
+        warnings.append(
+            "Motorcycle profile requested but the configured provider returns "
+            "car-costed routes; distance and duration are not motorcycle-safe."
+        )
+    return 200, {
+        "provider": result.get("provider", "none"),
+        "distanceMeters": round(float(result.get("distance_km") or 0) * 1000),
+        "durationSeconds": round(float(result.get("duration_minutes") or 0) * 60),
+        "geometry": geometry,
+        "warnings": warnings,
+        "estimated": True,
+    }
+
+
+@route("POST /api/maps/serviceability")
+def _maps_serviceability(request: Request) -> tuple[int, Any]:
+    body = request.body
+    try:
+        lat = float(body.get("latitude"))
+        lng = float(body.get("longitude"))
+    except (TypeError, ValueError):
+        raise ServiceError(
+            "latitude and longitude must be valid numbers.", source="maps", status=400
+        )
+    if not -90 <= lat <= 90 or not -180 <= lng <= 180:
+        raise ServiceError(
+            "Coordinate out of range.", source="maps", status=400
+        )
+    return 200, {
+        "serviceable": False,
+        "zone_id": None,
+        "zone_name": None,
+        "reason": "No Pulse service zones configured yet. Add pulse_service_zones "
+        "via migration before enabling delivery coverage checks.",
+    }
+
+
 @route("POST /api/payments/verify")
 def _verify_payment(request: Request) -> tuple[int, Any]:
     return 200, payments.verify(
