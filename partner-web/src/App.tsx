@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { BrowserRouter, HashRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { MobileDrawer, Sidebar, TopBar } from './components/shell'
 import { SessionProvider, useSession } from './state/session'
-import { system, isDemoMode, DEMO_MESSAGE } from './lib/api'
+import { apiUrl, system, isDemoMode, DEMO_MESSAGE } from './lib/api'
 import { Banner } from './components/ui'
 import { SignInPage } from './pages/SignInPage'
 import { saveSession } from './lib/api'
@@ -113,7 +113,7 @@ function AppLayout() {
     const code = urlParams.get('code')
     if (code) {
       // The backend endpoint exchanges the code for a session.
-      fetch('/api/auth/oauth/callback', {
+      fetch(apiUrl('/api/auth/oauth/callback'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ code }),
@@ -236,11 +236,12 @@ function AppLayout() {
 }
 
 export default function App() {
+  const Router = window.electronAPI ? HashRouter : BrowserRouter
   return (
     <SessionProvider>
-      <BrowserRouter>
+      <Router>
         <AppLayout />
-      </BrowserRouter>
+      </Router>
     </SessionProvider>
   )
 }

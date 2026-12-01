@@ -9,8 +9,8 @@
 
 | Component | Version | License | Source | Use in Pulse |
 |-----------|---------|---------|--------|--------------|
-| MapLibre GL JS | ^4.5.0 (resolved 4.7.1) | BSD-3-Clause | https://github.com/maplibre/maplibre-gl-js | Partner web map rendering |
-| MapLibre Flutter (`maplibre_gl`) | ^0.7.1 | BSD-3-Clause | https://github.com/maplibre/flutter-maplibre | Flutter customer app map rendering |
+| MapLibre GL JS | ^6.4.1 (resolved 6.20.0) | BSD-3-Clause | https://github.com/maplibre/maplibre-gl-js | Partner web map rendering |
+| MapLibre Flutter (`maplibre_gl`) | ^0.28.1 | BSD-3-Clause | https://github.com/maplibre/flutter-maplibre | Flutter customer app map rendering |
 | OpenStreetMap data | N/A | ODbL | https://www.openstreetmap.org/copyright | Map tiles/geocoding source data |
 | Valhalla | TBD | TBD | https://github.com/valhalla/valhalla | Routing engine (evaluation) |
 | OSRM | TBD | TBD | https://github.com/Project-OSRM/osrm-backend | Routing engine (alternative) |

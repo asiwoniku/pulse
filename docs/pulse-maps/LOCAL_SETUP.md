@@ -10,7 +10,7 @@
 | Tool | Required for | Notes |
 |------|-------------|-------|
 | Node.js (18+) | Partner web | Available at `C:\Program Files\nodejs` |
-| Flutter SDK `>=3.44.0` | Customer Flutter app | NOT installed on this machine |
+| Flutter SDK `>=3.44.0` (Dart `^3.12.2`) | Mobile app | Required |
 | Docker + Compose | Mapping services (Valhalla, Photon, tiles) | Optional for local dev |
 | Python 3.12 | Backend service | Already used by `pulse_service` |
 
@@ -31,28 +31,38 @@ cd pulse/services
 python run.py      # http://127.0.0.1:8000
 ```
 
-## Flutter customer app
-
-Flutter SDK is not installed on this machine. On a dev machine with Flutter:
+## Flutter mobile app
 
 ```powershell
 cd pulse/mobile
-flutter pub get    # fetches maplibre_gl and other deps
-flutter analyze    # static analysis
-flutter test       # run unit/widget tests
+flutter pub get
+flutter analyze
+flutter test
 ```
 
-Run with Supabase configuration:
+Run with Supabase configuration. `MAPS_API_URL` is optional and enables address
+search against the Pulse service. Release builds also require a licensed or
+Pulse-hosted `MAPS_STYLE_URL`; debug builds use the MapLibre demo style only when
+no style URL is supplied.
 
 ```powershell
-flutter run \
-  --dart-define=SUPABASE_URL=https://<project>.supabase.co \
-  --dart-define=SUPABASE_ANON_KEY=<publishable-key>
+flutter run `
+  --flavor plsAcme `
+  -t lib/main.dart `
+  --dart-define=SUPABASE_URL=https://<project>.supabase.co `
+  --dart-define=SUPABASE_ANON_KEY=<publishable-key> `
+  --dart-define=MAPS_API_URL=https://api.example.com `
+  --dart-define=MAPS_STYLE_URL=https://tiles.example.com/style.json
 ```
+
+For the Android driver app, use `--flavor plsAcmePulser -t lib/main_pulser.dart`.
+Build the partner debug APK with
+`flutter build apk --debug --flavor plsAcme -t lib/main.dart`.
 
 ## Mapping services (Docker Compose)
 
-The `docker-compose.maps.yml` at the repo root defines:
+The `docker-compose.maps.yml` supplied in the workspace parent (not yet in the
+Git repository) defines:
 - `valhalla` — routing engine (OSM graph build)
 - `photon` — geocoding / address search
 - `postgis` — spatial database for service zones
@@ -60,7 +70,7 @@ The `docker-compose.maps.yml` at the repo root defines:
 These services are heavy (several GB RAM for OSM import). Do not run all on a laptop without confirming available memory.
 
 ```powershell
-docker compose -f docker-compose.maps.yml up -d
+docker compose -f ..\docker-compose.maps.yml up -d
 ```
 
 ## Environment variables
@@ -70,6 +80,9 @@ Add to `.env` (never commit real values):
 | Variable | Description | Example |
 |----------|-------------|---------|
 | `MAPS_TILE_URL` | Pulse tile endpoint or licensed provider | `https://tiles.pulse.example.com/{z}/{x}/{y}.pbf` |
+| `MAPS_STYLE_URL` | MapLibre style URL passed at mobile build time | `https://tiles.pulse.example.com/style.json` |
+| `VITE_MAP_STYLE_URL` | Public style JSON URL for the partner web map | `https://tiles.pulse.example.com/style.json` |
+| `MAPS_API_URL` | Base URL for the Pulse service map search endpoint | `https://api.pulse.example.com` |
 | `MAPS_ROUTING_URL` | Valhalla/OSRM routing endpoint | `http://valhalla:8002/route` |
 | `MAPS_GEOCODING_URL` | Photon geocoding endpoint | `http://photon:2302/api` |
 | `MAPS_API_KEY` | Tile provider API key (if applicable) | — |
@@ -79,4 +92,4 @@ Add to `.env` (never commit real values):
 - OSM Nigeria PBF import (several GB, hours of processing)
 - Valhalla graph construction (high RAM)
 - Full vector tile generation for production
-- Flutter builds (no Flutter SDK on this machine)
+- Production tile hosting and geocoding/routing provider configuration

@@ -246,18 +246,11 @@ class _PulseShellState extends State<PulseShell> {
             title: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Container(
+                Image.asset(
+                  'assets/brand/pulse-symbol.png',
                   width: 34,
                   height: 34,
-                  decoration: BoxDecoration(
-                    color: pulseInk,
-                    borderRadius: BorderRadius.circular(11),
-                  ),
-                  child: const Icon(
-                    Icons.bolt_rounded,
-                    color: Colors.white,
-                    size: 21,
-                  ),
+                  semanticLabel: 'Pulse',
                 ),
                 const SizedBox(width: 10),
                 const Text('Pulse'),

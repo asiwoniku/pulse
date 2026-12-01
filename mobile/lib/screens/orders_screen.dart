@@ -216,7 +216,10 @@ class _OrderDetails extends StatefulWidget {
 class _OrderDetailsState extends State<_OrderDetails> {
   LatLng? _selectedPoint;
 
-  Future<void> _selectOnMap(BuildContext context, {required bool isPickup}) async {
+  Future<void> _selectOnMap(
+    BuildContext context, {
+    required bool isPickup,
+  }) async {
     final start = _selectedPoint ?? kLagosCenter;
     final result = await Navigator.of(context).push<LocationSelectionResult>(
       MaterialPageRoute(
@@ -239,124 +242,130 @@ class _OrderDetailsState extends State<_OrderDetails> {
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    widget.order.reference,
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                StatusPill(widget.order.status),
-              ],
-            ),
-            const SizedBox(height: 16),
-            const DemoNotice(
-              message:
-                  'Sample order · details are not connected to a live workspace',
-            ),
-            const SizedBox(height: 17),
-            _DetailLine(
-              icon: Icons.person_outline_rounded,
-              label: 'Customer',
-              value: widget.order.customer,
-            ),
-            _DetailLine(
-              icon: Icons.local_shipping_outlined,
-              label: 'Service',
-              value: widget.order.service,
-            ),
-            _DetailLine(
-              icon: Icons.radio_button_checked_rounded,
-              label: 'Pickup',
-              value: widget.order.pickup,
-            ),
-            _DetailLine(
-              icon: Icons.location_on_outlined,
-              label: 'Destination',
-              value: widget.order.destination,
-            ),
-            _DetailLine(
-              icon: Icons.payments_outlined,
-              label: 'Amount',
-              value: widget.order.amount,
-            ),
-            const SizedBox(height: 17),
-            const SectionTitle(
-              'Map',
-              subtitle: 'View and adjust pickup / destination on the map.',
-            ),
-            const SizedBox(height: 10),
-            PulseMapPlaceholder(
-              height: 200,
-              message: 'Sample orders use text locations. Select on map to set coordinates.',
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => _selectOnMap(context, isPickup: true),
-                    icon: const Icon(Icons.radio_button_checked_rounded, size: 18),
-                    label: const Text('Set pickup on map'),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => _selectOnMap(context, isPickup: false),
-                    icon: const Icon(Icons.location_on_outlined, size: 18),
-                    label: const Text('Set destination on map'),
-                  ),
-                ),
-              ],
-            ),
-            if (_selectedPoint != null) ...[
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: pulseMint,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.location_on_rounded,
-                      color: pulseTeal,
-                      size: 18,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Selected: ${_selectedPoint!.latitude.toStringAsFixed(5)}, ${_selectedPoint!.longitude.toStringAsFixed(5)}',
-                        style: const TextStyle(
-                          color: pulseTeal,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      widget.order.reference,
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
-                  ],
+                  ),
+                  StatusPill(widget.order.status),
+                ],
+              ),
+              const SizedBox(height: 16),
+              const DemoNotice(
+                message:
+                    'Sample order · details are not connected to a live workspace',
+              ),
+              const SizedBox(height: 17),
+              _DetailLine(
+                icon: Icons.person_outline_rounded,
+                label: 'Customer',
+                value: widget.order.customer,
+              ),
+              _DetailLine(
+                icon: Icons.local_shipping_outlined,
+                label: 'Service',
+                value: widget.order.service,
+              ),
+              _DetailLine(
+                icon: Icons.radio_button_checked_rounded,
+                label: 'Pickup',
+                value: widget.order.pickup,
+              ),
+              _DetailLine(
+                icon: Icons.location_on_outlined,
+                label: 'Destination',
+                value: widget.order.destination,
+              ),
+              _DetailLine(
+                icon: Icons.payments_outlined,
+                label: 'Amount',
+                value: widget.order.amount,
+              ),
+              const SizedBox(height: 17),
+              const SectionTitle(
+                'Map',
+                subtitle: 'View and adjust pickup / destination on the map.',
+              ),
+              const SizedBox(height: 10),
+              PulseMapPlaceholder(
+                height: 200,
+                message:
+                    'Sample orders use text locations. Select on map to set coordinates.',
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => _selectOnMap(context, isPickup: true),
+                      icon: const Icon(
+                        Icons.radio_button_checked_rounded,
+                        size: 18,
+                      ),
+                      label: const Text('Set pickup on map'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => _selectOnMap(context, isPickup: false),
+                      icon: const Icon(Icons.location_on_outlined, size: 18),
+                      label: const Text('Set destination on map'),
+                    ),
+                  ),
+                ],
+              ),
+              if (_selectedPoint != null) ...[
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: pulseMint,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.location_on_rounded,
+                        color: pulseTeal,
+                        size: 18,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Selected: ${_selectedPoint!.latitude.toStringAsFixed(5)}, ${_selectedPoint!.longitude.toStringAsFixed(5)}',
+                          style: const TextStyle(
+                            color: pulseTeal,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.done_rounded),
+                  label: const Text('Close preview'),
                 ),
               ),
             ],
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(Icons.done_rounded),
-                label: const Text('Close preview'),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

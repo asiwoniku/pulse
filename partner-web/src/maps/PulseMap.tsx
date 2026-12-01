@@ -39,13 +39,13 @@ export interface PulseMapProps {
 
 const LAGOS_CENTER: [number, number] = [3.3792, 6.5244] // [lng, lat]
 const DEFAULT_ZOOM = 11
-const OSM_ATTRIBUTION =
-  '© OpenStreetMap contributors'
 
 // Development-only MapLibre demo style. Production must use a Pulse-owned or
 // properly licensed tile source configured via environment variables.
 const DEVELOPMENT_STYLE =
   'https://demotiles.maplibre.org/style.json'
+const MAP_STYLE =
+  import.meta.env.VITE_MAP_STYLE_URL || (import.meta.env.DEV ? DEVELOPMENT_STYLE : '')
 
 export function PulseMap({
   width = '100%',
@@ -61,27 +61,32 @@ export function PulseMap({
 }: PulseMapProps) {
   const mapRef = useRef<HTMLDivElement>(null)
   const mapInstanceRef = useRef<MapboxMap | null>(null)
+  const markerInstancesRef = useRef(new Map<string, MapboxMarker>())
   const [mapReady, setMapReady] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     if (!mapRef.current) return
     if (mapInstanceRef.current) return
+    if (!MAP_STYLE) {
+      setError('Configure VITE_MAP_STYLE_URL to enable maps.')
+      return
+    }
 
     try {
       const map = new MapboxMap({
         container: mapRef.current,
-        style: DEVELOPMENT_STYLE,
-        center: center as [number, number],
+        style: MAP_STYLE,
+        center,
         zoom,
-        attributionControl: false,
+        attributionControl: attribution ? {} : false,
       })
 
       mapInstanceRef.current = map
 
       map.on('load', () => {
         setMapReady(true)
-        _addMarkers(map, markers)
+        _updateMarkers(map, markers, markerInstancesRef.current)
         if (route) _addRoute(map, route)
       })
 
@@ -96,6 +101,8 @@ export function PulseMap({
       })
 
       return () => {
+        markerInstancesRef.current.forEach((marker) => marker.remove())
+        markerInstancesRef.current.clear()
         map.remove()
         mapInstanceRef.current = null
         setMapReady(false)
@@ -108,13 +115,13 @@ export function PulseMap({
   useEffect(() => {
     const map = mapInstanceRef.current
     if (!map || !mapReady) return
-    _updateMarkers(map, markers)
+    _updateMarkers(map, markers, markerInstancesRef.current)
   }, [markers, mapReady])
 
   useEffect(() => {
     const map = mapInstanceRef.current
     if (!map || !mapReady) return
-    if (route) _addRoute(map, route)
+    _addRoute(map, route)
   }, [route, mapReady])
 
   if (error) {
@@ -153,87 +160,83 @@ export function PulseMap({
       }}
     >
       <div ref={mapRef} style={{ width: '100%', height: '100%' }} />
-      {attribution && mapReady && (
-        <div
-          style={{
-            position: 'absolute',
-            bottom: 6,
-            left: 6,
-            background: 'rgba(255, 255, 255, 0.85)',
-            padding: '4px 8px',
-            borderRadius: 4,
-            fontSize: 9,
-            color: '#74858a',
-            pointerEvents: 'none',
-            userSelect: 'none',
-          }}
-        >
-          {OSM_ATTRIBUTION}
-        </div>
-      )}
     </div>
   )
 }
 
-function _addMarkers(map: MapboxMap, markers: PulseMapMarker[]) {
-  for (const m of markers) {
+function _updateMarkers(
+  map: MapboxMap,
+  markers: PulseMapMarker[],
+  instances: Map<string, MapboxMarker>,
+) {
+  const desiredIds = new Set(markers.map((marker) => marker.id))
+  for (const [id, instance] of instances) {
+    if (!desiredIds.has(id)) {
+      instance.remove()
+      instances.delete(id)
+    }
+  }
+
+  for (const marker of markers) {
+    const existing = instances.get(marker.id)
+    if (existing) {
+      existing.setLngLat([marker.lng, marker.lat])
+      existing.getElement().style.backgroundColor = marker.color ?? '#176b64'
+      existing.getElement().title = marker.label ?? ''
+      continue
+    }
+
     const el = document.createElement('div')
     el.style.width = '28px'
     el.style.height = '28px'
     el.style.borderRadius = '6px'
     el.style.border = '2px solid white'
-    el.style.backgroundColor = m.color ?? '#176b64'
+    el.style.backgroundColor = marker.color ?? '#176b64'
     el.style.display = 'flex'
     el.style.alignItems = 'center'
     el.style.justifyContent = 'center'
-    el.setAttribute('title', m.label ?? '')
+    el.setAttribute('title', marker.label ?? '')
 
-    new MapboxMarker({ element: el, anchor: 'bottom' })
-      .setLngLat([m.lng, m.lat])
+    const instance = new MapboxMarker({ element: el, anchor: 'bottom' })
+      .setLngLat([marker.lng, marker.lat])
       .addTo(map)
+    instances.set(marker.id, instance)
   }
 }
 
-function _updateMarkers(map: MapboxMap, markers: PulseMapMarker[]) {
-  const _ = markers
-}
-
-function _addRoute(map: MapboxMap, route: PulseMapRoute) {
+function _addRoute(map: MapboxMap, route?: PulseMapRoute) {
   const layerId = 'pulse-route'
   const sourceId = 'pulse-route-source'
+  const source = map.getSource(sourceId)
 
-  if (map.getLayer(layerId)) {
-    ;(map.getSource(sourceId) as any).setData({
-      type: 'FeatureCollection',
-      features: [
-        {
-          type: 'Feature',
-          properties: {},
-          geometry: {
-            type: 'LineString',
-            coordinates: route.coordinates,
-          },
+  if (!route) {
+    if (map.getLayer(layerId)) map.removeLayer(layerId)
+    if (source) map.removeSource(sourceId)
+    return
+  }
+
+  const data = {
+    type: 'FeatureCollection' as const,
+    features: [
+      {
+        type: 'Feature' as const,
+        properties: {},
+        geometry: {
+          type: 'LineString' as const,
+          coordinates: route.coordinates,
         },
-      ],
-    })
+      },
+    ],
+  }
+
+  if (source && 'setData' in source && typeof source.setData === 'function') {
+    source.setData(data)
     return
   }
 
   map.addSource(sourceId, {
     type: 'geojson',
-    data: {
-      type: 'FeatureCollection',
-      features: [
-        {
-          type: 'Feature',
-          properties: {},
-          geometry: {
-            type: 'LineString',
-            coordinates: route.coordinates,
-          },
-        },
-      ],
-    },
+    data,
   })
 
   map.addLayer({

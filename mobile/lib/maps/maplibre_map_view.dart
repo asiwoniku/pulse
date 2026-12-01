@@ -13,7 +13,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:maplibre_gl/maplibre_gl.dart';
+import 'package:maplibre_gl/maplibre_gl.dart' as maplibre;
 
 import '../theme.dart';
 import 'map_config.dart';
@@ -68,97 +68,73 @@ class PulseMap extends StatefulWidget {
 }
 
 class _PulseMapState extends State<PulseMap> {
-  MaplibreMapController? _controller;
-  final _markers = <String, Marker>{};
+  maplibre.MapLibreMapController? _controller;
+  final _circles = <maplibre.Circle>[];
   bool _mapReady = false;
+  bool _styleLoaded = false;
+  bool _syncingMarkers = false;
   String? _error;
 
   @override
-  void dispose() {
-    _controller?.dispose();
-    super.dispose();
-  }
-
-  void _onMapCreated(MaplibreMapController controller) {
-    _controller = controller;
-    _applyMarkers(widget.markers);
-    setState(() {
-      _mapReady = true;
-    });
-  }
-
-  void _onStyleLoaded() {
-    setState(() {
-      _mapReady = true;
-    });
-  }
-
-  void _onMapError(Object error, StackTrace? stack) {
-    setState(() {
-      _error = error.toString();
-    });
-  }
-
-  void _applyMarkers(List<PulseMapMarker> markers) {
-    final ctl = _controller;
-    if (ctl == null) return;
-    _markers.clear();
-    for (final m in markers) {
-      _markers[m.id] = Marker(
-        point: LatLngPoint(m.point.latitude, m.point.longitude),
-        width: 32,
-        height: 32,
-        builder: (ctx) => Container(
-          decoration: BoxDecoration(
-            color: m.color,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Colors.white, width: 2),
-          ),
-          child: Center(
-            child: Icon(
-              m.icon ?? Icons.location_on_rounded,
-              color: Colors.white,
-              size: 20,
-            ),
-          ),
-        ),
-      );
-      ctl.addMarker(_markers[m.id]!);
+  void didUpdateWidget(covariant PulseMap oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_styleLoaded && oldWidget.markers != widget.markers) {
+      unawaited(_syncMarkers());
     }
   }
 
-  void _updateMarkers(List<PulseMapMarker> markers) {
+  void _onMapCreated(maplibre.MapLibreMapController controller) {
+    _controller = controller;
+  }
+
+  Future<void> _onStyleLoaded() async {
+    _styleLoaded = true;
+    await _syncMarkers();
+    if (!mounted) return;
+    setState(() => _mapReady = true);
+  }
+
+  Future<void> _syncMarkers() async {
     final ctl = _controller;
-    if (ctl == null) return;
-    final currentIds = markers.map((m) => m.id).toSet();
-    _markers.removeWhere((id, _) => !currentIds.contains(id));
-    for (final m in markers) {
-      if (_markers.containsKey(m.id)) continue;
-      _markers[m.id] = Marker(
-        point: LatLngPoint(m.point.latitude, m.point.longitude),
-        width: 32,
-        height: 32,
-        builder: (ctx) => Container(
-          decoration: BoxDecoration(
-            color: m.color,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Colors.white, width: 2),
-          ),
-          child: Center(
-            child: Icon(
-              m.icon ?? Icons.location_on_rounded,
-              color: Colors.white,
-              size: 20,
+    if (ctl == null || !_styleLoaded || _syncingMarkers) return;
+    _syncingMarkers = true;
+    try {
+      await ctl.removeCircles(_circles);
+      _circles.clear();
+      for (final marker in widget.markers) {
+        _circles.add(
+          await ctl.addCircle(
+            maplibre.CircleOptions(
+              geometry: maplibre.LatLng(
+                marker.point.latitude,
+                marker.point.longitude,
+              ),
+              circleRadius: 9,
+              circleColor: _colorHex(marker.color),
+              circleStrokeColor: '#FFFFFF',
+              circleStrokeWidth: 3,
+              circleOpacity: 1,
             ),
           ),
-        ),
-      );
-      ctl.addMarker(_markers[m.id]!);
+        );
+      }
+      if (mounted) setState(() => _error = null);
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      _syncingMarkers = false;
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final styleUrl = pulseMapStyleUrl();
+    if (styleUrl == null) {
+      return PulseMapPlaceholder(
+        height: widget.height,
+        message: 'Configure MAPS_STYLE_URL to enable maps in release builds.',
+      );
+    }
     return ClipRRect(
       borderRadius: BorderRadius.circular(16),
       child: Stack(
@@ -166,27 +142,26 @@ class _PulseMapState extends State<PulseMap> {
           SizedBox(
             height: widget.height,
             width: double.infinity,
-            child: MaplibreMap(
-              initialCameraPosition: CameraPosition(
-                target: LatLng(
+            child: maplibre.MapLibreMap(
+              initialCameraPosition: maplibre.CameraPosition(
+                target: maplibre.LatLng(
                   widget.initialCenter.latitude,
                   widget.initialCenter.longitude,
                 ),
                 zoom: widget.initialZoom,
               ),
-              styleString: pulseMapStyleUrl(),
+              styleString: styleUrl,
               onMapCreated: _onMapCreated,
-              onStyleLoaded: _onStyleLoaded,
-              onMapTap: (point, _) {
+              onStyleLoadedCallback: _onStyleLoaded,
+              onMapClick: (_, point) {
                 if (widget.onTap != null && widget.enabled) {
-                  widget.onTap!(
-                    LatLng(point.latitude, point.longitude),
-                  );
+                  widget.onTap!(LatLng(point.latitude, point.longitude));
                 }
               },
               myLocationEnabled: false,
-              myLocationTrackingMode: MyLocationTrackingMode.none,
+              myLocationTrackingMode: maplibre.MyLocationTrackingMode.none,
               compassEnabled: false,
+              attributionEnabled: false,
             ),
           ),
           if (_error != null)
@@ -198,11 +173,7 @@ class _PulseMapState extends State<PulseMap> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(
-                      Icons.map_outlined,
-                      color: pulseMuted,
-                      size: 40,
-                    ),
+                    const Icon(Icons.map_outlined, color: pulseMuted, size: 40),
                     const SizedBox(height: 8),
                     Text(
                       'Map unavailable',
@@ -217,10 +188,7 @@ class _PulseMapState extends State<PulseMap> {
                       child: Text(
                         _error!,
                         textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: pulseMuted,
-                          fontSize: 11,
-                        ),
+                        style: TextStyle(color: pulseMuted, fontSize: 11),
                       ),
                     ),
                   ],
@@ -232,20 +200,14 @@ class _PulseMapState extends State<PulseMap> {
               bottom: 4,
               left: 4,
               child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 4,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.85),
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: Text(
                   kOsmAttribution,
-                  style: const TextStyle(
-                    fontSize: 9,
-                    color: pulseMuted,
-                  ),
+                  style: const TextStyle(fontSize: 9, color: pulseMuted),
                 ),
               ),
             ),
@@ -253,6 +215,9 @@ class _PulseMapState extends State<PulseMap> {
       ),
     );
   }
+
+  String _colorHex(Color color) =>
+      '#${(color.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
 }
 
 /// Placeholder widget shown when MapLibre is not yet configured.
@@ -280,11 +245,7 @@ class PulseMapPlaceholder extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
-              Icons.map_outlined,
-              color: pulseMuted,
-              size: 40,
-            ),
+            const Icon(Icons.map_outlined, color: pulseMuted, size: 40),
             const SizedBox(height: 8),
             Text(
               message,

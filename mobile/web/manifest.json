@@ -1,11 +1,11 @@
 {
-    "name": "pulse_mobile",
-    "short_name": "pulse_mobile",
+    "name": "Pulse",
+    "short_name": "Pulse",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#071C16",
+    "theme_color": "#071C16",
+    "description": "Pulse logistics operations.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

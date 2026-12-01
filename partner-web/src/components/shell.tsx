@@ -131,7 +131,7 @@ function OrgSwitcher() {
       <div className="org__brand">
         <img
           className="org__logo"
-          src="/brand/pulse.svg"
+          src={`${import.meta.env.BASE_URL}brand/pulse-symbol.png`}
           alt=""
           width={20}
           height={20}

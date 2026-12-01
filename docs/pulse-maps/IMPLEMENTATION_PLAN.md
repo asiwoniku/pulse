@@ -1,8 +1,8 @@
 # Pulse Maps — Implementation Plan
 
-**Status:** Milestone 0 (audit) and Milestone 1 (map display foundation) complete; Milestone 2 (location selection) in progress  
+**Status:** M0 complete; M1 build and test foundation verified; M2 location selection is partial. Production still requires backend, Supabase, and licensed map-style configuration.
 **Repo:** `c:/Users/ireol/OneDrive/Documents/Pulse/pulse`  
-**Generated:** 2026-11-02
+**Updated:** 2026-12-01
 
 ## 1. Repository audit (Milestone 0 — complete)
 
@@ -21,10 +21,10 @@ pulse/
 
 | Layer | Technology | Version |
 |-------|-----------|---------|
-| Flutter mobile | Flutter / Dart | SDK `>=3.44.0`, Dart `^3.12.2` |
+| Flutter mobile | Flutter / Dart | Flutter 3.44.8, Dart 3.12.2 |
 | Supabase client | `supabase_flutter` | `^2.18.3` |
-| React web | React + TypeScript + Vite | React `18.3.1`, TS `5.6.3`, Vite `5.4.11` |
-| Partner web map | Leaflet `^1.9.4` (existing, preserved) | — |
+| React web | React + TypeScript + Vite | React `18.3.1`, TS `5.6.3`, Vite `6.4.6` |
+| Partner web map | MapLibre GL JS `^6.4.1`, Leaflet `^1.9.4` (existing) | — |
 | Backend | Python stdlib WSGI | Python 3.12 |
 | Database | Supabase Postgres | Migrations 0001-0026 applied |
 | Auth | Supabase Auth | RLS-based |
@@ -45,23 +45,23 @@ RLS policies enforce tenant isolation (`business_id`).
 
 - Partner-web `ActiveShipmentMap.tsx`: Leaflet map showing shipment markers, centered on Lagos `[6.5244, 3.3792]`, uses OSM tile layer, attribution disabled
 - `AddressInput.tsx`: debounced (350ms) geocoding suggest via `/api/geo/suggest`
-- Flutter `orders_screen.dart`: order list with pickup/destination as text strings, no map
+- Flutter orders screen: map preview is available only in the explicit offline/demo view; live booking and shipment creation do not yet persist map-selected coordinates
 - No coordinates stored on orders in demo mode; `locations` table exists in schema
 
 ### Compatibility risks
 
 | Risk | Assessment | Mitigation |
 |------|-----------|------------|
-| `maplibre_gl` Flutter `^0.7.1` with Flutter SDK `>=3.44.0` | Unverified — Flutter SDK not installed | Pin version after `flutter pub get` on dev machine |
-| `maplibre-gl` `^4.5.0` with React 18 + Vite 5 | Verified — typecheck and build pass | None |
-| MapLibre Flutter Android/iOS native deps | Requires AndroidX, CocoaPods | Document in LOCAL_SETUP.md |
-| No Flutter/Dart on this machine | Node available at `C:\Program Files\nodejs` | Flutter builds cannot run locally; reported honestly |
+| Flutter `maplibre_gl ^0.28.1` | `flutter analyze`, all tests, and the Acme Android debug APK build pass | Release builds still need production map-style configuration |
+| MapLibre GL JS `^6.4.1` and Vite `^6.4.4` | Typecheck, web build, and Windows installer pass; critical/high audit findings cleared | 6 moderate npm audit findings remain in Electron Builder's toolchain |
+| Android build output in OneDrive worktree | Gradle cleanup is blocked by OneDrive reparse-point files | Build from a local temp/worktree outside OneDrive |
+| Live backend and mapping | Not configured or deployed in this environment | Supply Supabase/API configuration and a licensed or Pulse-hosted style/tile source |
 ## 2. Proposed selected components
 
 | Purpose | Selected | Alternative | Reason |
 |---------|---------|-------------|--------|
-| Flutter map rendering | `maplibre_gl` ^0.7.1 | google_maps_flutter | MapLibre per spec; open-source, self-hostable tiles |
-| React map rendering | `maplibre-gl` ^4.7.1 | leaflet (existing) | MapLibre per spec; vector tiles; Leaflet preserved |
+| Flutter map rendering | `maplibre_gl` ^0.28.1 | google_maps_flutter | MapLibre per spec; open-source, self-hostable tiles |
+| React map rendering | `maplibre-gl` ^6.4.1 | leaflet (existing) | MapLibre per spec; vector tiles; Leaflet preserved |
 | Geocoding | Photon (self-hosted) | Nominatim | Photon is lighter, search-as-you-type |
 | Routing | Valhalla (evaluate) | OSRM | Valhalla has configurable costing/motorcycle profiles |
 
@@ -74,7 +74,7 @@ RLS policies enforce tenant isolation (`business_id`).
 
 | File | Action | Reason |
 |------|--------|--------|
-| `pubspec.yaml` | Modified | Added `maplibre_gl: ^0.7.1` |
+| `pubspec.yaml` | Modified | Added `maplibre_gl: ^0.28.1` and direct HTTP dependency |
 | `lib/maps/map_config.dart` | New | Lagos center, OSM attribution, dev tile style URL, haversine helpers |
 | `lib/maps/maplibre_map_view.dart` | New | Reusable `PulseMap` widget with markers, tap handler, attribution, error state |
 | `lib/screens/location_selection_screen.dart` | New | Pickup/destination pin placement with search autocomplete |
@@ -84,7 +84,7 @@ RLS policies enforce tenant isolation (`business_id`).
 
 | File | Action | Reason |
 |------|--------|--------|
-| `package.json` | Modified | Added `maplibre-gl: ^4.5.0` (resolved 4.7.1) |
+| `package.json` | Modified | Declared Electron/map dependencies; upgraded MapLibre and Vite to patched versions |
 | `src/maps/PulseMap.tsx` | New | Reusable MapLibre GL JS map component with markers, route, attribution |
 | `src/pages/ShipmentDetailPage.tsx` | Modified | Added PulseMap as map preview alongside existing Leaflet map |
 
@@ -98,20 +98,20 @@ RLS policies enforce tenant isolation (`business_id`).
 
 | Command | Result |
 |---------|--------|
-| `npm install` | Passed — 36 new packages including maplibre-gl 4.7.1 |
+| `npm install` | Passed — dependency lockfile updated and clean-install dry run verified |
 | `npm run typecheck` (`tsc --noEmit`) | Passed — no TypeScript errors |
 | `npm run build` (`tsc -b && vite build`) | Passed — production bundle built (479 KB JS) |
 
-### Build & test results — Flutter (not verifiable on this machine)
+### Build & test results — Flutter
 
 | Command | Result |
 |---------|--------|
-| `flutter pub get` | Not run — Flutter SDK not installed on this machine |
-| `flutter analyze` | Not run — Flutter SDK not installed |
-| `flutter test` | Not run — Flutter SDK not installed |
-| `flutter build` | Not run — Flutter SDK not installed |
+| `flutter pub get` | Passed |
+| `flutter analyze` | Passed — no issues |
+| `flutter test` | Passed — all 12 tests |
+| `flutter build apk --debug --flavor plsAcme -t lib/main.dart` | Passed from a temp copy outside OneDrive |
 
-**Honest status:** The Flutter code has been written following MapLibre Flutter plugin conventions and the existing Pulse code style. It cannot be compiled or analyzed on this machine because the Flutter SDK is not installed. The Flutter SDK download was attempted but interrupted (file lock, inconsistent size), so verification awaits a complete SDK install on a dev machine.
+Android product flavors must be explicit when building. An unflavored build may generate flavor APKs but fail Flutter's default APK discovery.
 - **OSM extract:** Nigeria PBF from Geofabrik (`https://download.geofabrik.de/africa/nigeria.html`); filter to Lagos bounding box in import
 - **Tiles (MVP):** Development uses MapLibre demo style (`demotiles.maplibre.org`). Production: evaluate commercial provider or self-host
 - **Routing:** Docker Compose for Valhalla + Photon + PostGIS; not run locally due to resource constraints
@@ -159,22 +159,24 @@ Search results are normalized to Pulse DTOs (id, label, latitude, longitude, sou
 
 ### Build & test status
 
-- **Partner web:** `npm run typecheck` ✓, `npm run build` ✓ (already verified in Milestone 1)
+- **Partner web:** `npm run typecheck` ✓, `npm run build` ✓, Windows Electron installer ✓
 - **Backend:** `python -c "from pulse_service.providers import maps; print('reverse' in dir(maps))"` → `True` — backend verified importable ✓
-- **Flutter:** `flutter analyze` — pending (Flutter SDK not installed during this run).
+- **Flutter:** `flutter analyze` ✓, all 12 tests ✓, Acme debug APK ✓
+- **Production map style:** partner web requires `VITE_MAP_STYLE_URL`; mobile release requires `MAPS_STYLE_URL`. Debug-only demo map styles are not production tile hosting.
 
 ## 6. Milestone sequence (respecting machine resources)
 
 | Milestone | Focus | Can run locally? |
 |-----------|-------|-----------------|
 | M0 — Repository audit | Complete | Yes |
-| M1 — Map display foundation | Complete | Partial (React verified; Flutter SDK missing) |
-| M2 — Location selection | Partial — backend verified, Flutter pending | Requires Flutter SDK for client |
-| M3 — Self-hosted routing | Docker config only; heavy imports not run locally |
-| M4 — Partner/driver integration | Requires Flutter SDK + API backend |
-| M5 — Location intelligence | Requires PostGIS + migrations |
-| M6 — Production readiness | Docs only |
+| M1 — Map display foundation | Verified on web and Android debug builds | Yes |
+| M2 — Location selection | Search UI/API path exists; not integrated with live booking persistence | Yes, with configured service |
+| M3 — Self-hosted routing | Docker config only; mapping services not deployed | Requires Docker/server resources |
+| M4 — Partner/driver integration | Driver actions exist in mobile; not fully integrated into live customer/partner flows | Requires API/backend configuration |
+| M5 — Location intelligence | Serviceability and spatial data need production PostGIS setup | Requires database migrations/data |
+| M6 — Production readiness | Provider configuration, deployment, signing, and operational checks remain | Requires production infrastructure |
 
 ### Blockers
 
-- Flutter SDK not installed on this machine. The download at `flutter_windows_3.29.2-stable.zip` was interrupted (file lock, file size inconsistent at 949 MB vs expected ~187 MB). A dev machine with Flutter SDK `>=3.44.0` is needed to run `flutter pub get`, `flutter analyze`, and `flutter test`.
+- No live Supabase credentials, production API deployment, or map style/tile provider configuration were supplied; live data and production maps cannot be verified without them.
+- The Docker mapping services are not deployed here. Production geocoding, routing, service zones, notifications, and provider webhooks still need infrastructure and integration work.

@@ -23,6 +23,20 @@ interface RequestInitExtra {
   headers?: Record<string, string>
 }
 
+declare global {
+  interface Window {
+    electronAPI?: {
+      apiBaseUrl: string
+    }
+  }
+}
+
+export function apiUrl(path: string): string {
+  const apiBaseUrl = window.electronAPI?.apiBaseUrl.trim()
+  if (!apiBaseUrl) return path
+  return new URL(path.replace(/^\/+/, ''), `${apiBaseUrl.replace(/\/+$/, '')}/`).toString()
+}
+
 async function request<T>(
   path: string,
   init: RequestInitExtra = {},
@@ -47,7 +61,7 @@ async function request<T>(
     }
   }
 
-  const res = await fetch(path, {
+  const res = await fetch(apiUrl(path), {
     method: init.method ?? 'GET',
     headers,
     body: init.body,
@@ -133,7 +147,7 @@ export function demoFetch(path: string): unknown | null {
   if (!isDemoMode()) return null
   if (!path.startsWith('/api/')) return null
 
-  const url = new URL(path, window.location.origin)
+  const url = new URL(path, window.location.href)
   const route = url.pathname
   const businessId = url.searchParams.get('business_id')
 
@@ -409,7 +423,9 @@ export interface ShipmentEvent {
   received_at?: string
   source_type?: string
   source_reference?: string
-  location?: any
+  location?: string | null
+  latitude?: number | null
+  longitude?: number | null
   metadata?: Record<string, unknown>
 }
 

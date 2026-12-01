@@ -13,11 +13,10 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
-import '../config.dart';
 import '../maps/map_config.dart';
 import '../maps/maplibre_map_view.dart';
+import '../config.dart';
 import '../theme.dart';
-import '../widgets.dart';
 
 /// Result returned when the user confirms a location.
 class LocationSelectionResult {
@@ -70,12 +69,14 @@ class LocationSelectionScreen extends StatefulWidget {
   final String title;
   final LatLng initialPoint;
   final bool isPickup;
+
   /// Base URL for the Pulse Maps API (e.g. https://api.pulse.example.com).
   /// When omitted, searches are disabled and only manual pin placement works.
   final String? mapsBaseUrl;
 
   @override
-  State<LocationSelectionScreen> createState() => _LocationSelectionScreenState();
+  State<LocationSelectionScreen> createState() =>
+      _LocationSelectionScreenState();
 }
 
 class _LocationSelectionScreenState extends State<LocationSelectionScreen> {
@@ -86,6 +87,7 @@ class _LocationSelectionScreenState extends State<LocationSelectionScreen> {
   String? _searchError;
   Timer? _debounce;
   String? _selectedLabel;
+  int _searchRequestId = 0;
 
   @override
   void initState() {
@@ -103,6 +105,7 @@ class _LocationSelectionScreenState extends State<LocationSelectionScreen> {
 
   void _onSearchChanged() {
     _debounce?.cancel();
+    _searchRequestId++;
     if (!_hasMapsUrl) {
       return;
     }
@@ -112,51 +115,78 @@ class _LocationSelectionScreenState extends State<LocationSelectionScreen> {
         _results.clear();
         _searchError = null;
         _selectedLabel = null;
+        _searching = false;
       });
       return;
     }
     _debounce = Timer(const Duration(milliseconds: 350), _runSearch);
   }
 
-  bool get _hasMapsUrl => widget.mapsBaseUrl != null &&
-      widget.mapsBaseUrl!.isNotEmpty;
+  String? get _mapsBaseUrl {
+    final suppliedUrl = widget.mapsBaseUrl?.trim();
+    final configuredUrl = suppliedUrl != null && suppliedUrl.isNotEmpty
+        ? suppliedUrl
+        : PulseConfig.mapsApiUrl.trim();
+    if (configuredUrl.isEmpty) return null;
+    return configuredUrl.replaceFirst(RegExp(r'/+$'), '');
+  }
+
+  bool get _hasMapsUrl => _mapsBaseUrl != null;
 
   Future<void> _runSearch() async {
-    if (!_hasMapsUrl) return;
+    final mapsBaseUrl = _mapsBaseUrl;
+    if (mapsBaseUrl == null) return;
     final query = _searchController.text.trim();
     if (query.length < 3) return;
+    final requestId = ++_searchRequestId;
     setState(() {
       _searching = true;
       _searchError = null;
     });
     try {
       final uri = Uri.parse(
-        '${widget.mapsBaseUrl!}/api/maps/search',
-      ).replace(queryParameters: {
-        'q': query,
-        'limit': '8',
-      });
-      final response = await http.get(uri).timeout(
-        const Duration(seconds: 10),
-        onTimeout: () => throw TimeoutException('Search timed out', uri),
-      );
-      if (!mounted) return;
+        '$mapsBaseUrl/api/maps/search',
+      ).replace(queryParameters: {'q': query, 'limit': '8'});
+      final response = await http
+          .get(uri)
+          .timeout(
+            const Duration(seconds: 10),
+            onTimeout: () => throw TimeoutException(
+              'Search timed out',
+              const Duration(seconds: 10),
+            ),
+          );
+      if (!mounted || requestId != _searchRequestId) return;
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
         final rawResults = (data['results'] as List?) ?? <dynamic>[];
+        final results = rawResults
+            .map(
+              (e) => MapSearchResult(
+                id: (e['id'] as String?) ?? '',
+                label: (e['label'] as String?) ?? query,
+                latitude: (e['latitude'] as num?)?.toDouble() ?? 0,
+                longitude: (e['longitude'] as num?)?.toDouble() ?? 0,
+                source: e['source'] as String?,
+                metadata:
+                    (e['metadata'] as Map?)?.cast<String, dynamic>() ??
+                    <String, dynamic>{},
+              ),
+            )
+            .where(
+              (result) =>
+                  result.latitude.isFinite &&
+                  result.longitude.isFinite &&
+                  result.latitude >= -90 &&
+                  result.latitude <= 90 &&
+                  result.longitude >= -180 &&
+                  result.longitude <= 180,
+            )
+            .toList(growable: false);
         setState(() {
-          _results = rawResults
-              .map((e) => MapSearchResult(
-                    id: (e['id'] as String?) ?? '',
-                    label: (e['label'] as String?) ?? query,
-                    latitude: (e['latitude'] as num?)?.toDouble() ?? 0,
-                    longitude: (e['longitude'] as num?)?.toDouble() ?? 0,
-                    source: e['source'] as String?,
-                    metadata: (e['metadata'] as Map?)?.cast<String, dynamic>() ??
-                        <String, dynamic>{},
-                  ))
-              .where((r) => r.latitude != 0 || r.longitude != 0)
-              .toList(growable: false);
+          _results
+            ..clear()
+            ..addAll(results);
           _searchError = null;
         });
       } else {
@@ -165,17 +195,19 @@ class _LocationSelectionScreenState extends State<LocationSelectionScreen> {
         });
       }
     } on TimeoutException {
-      if (!mounted) return;
+      if (!mounted || requestId != _searchRequestId) return;
       setState(() {
         _searchError = 'Search timed out. Try again.';
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || requestId != _searchRequestId) return;
       setState(() {
         _searchError = 'Search unavailable: $e';
       });
     } finally {
-      if (mounted) setState(() => _searching = false);
+      if (mounted && requestId == _searchRequestId) {
+        setState(() => _searching = false);
+      }
     }
   }
 
@@ -197,12 +229,14 @@ class _LocationSelectionScreenState extends State<LocationSelectionScreen> {
   }
 
   void _confirm(BuildContext context) {
-    Navigator.of(context).pop(LocationSelectionResult(
-      latitude: _point.latitude,
-      longitude: _point.longitude,
-      label: _selectedLabel,
-      isPickup: widget.isPickup,
-    ));
+    Navigator.of(context).pop(
+      LocationSelectionResult(
+        latitude: _point.latitude,
+        longitude: _point.longitude,
+        label: _selectedLabel,
+        isPickup: widget.isPickup,
+      ),
+    );
   }
 
   @override
@@ -260,16 +294,21 @@ class _LocationSelectionScreenState extends State<LocationSelectionScreen> {
                 ),
               ),
             ),
-            if (_searching)
-              const LinearProgressIndicator(minHeight: 2),
+            if (_searching) const LinearProgressIndicator(minHeight: 2),
             if (_searchError != null && _searchError!.isNotEmpty)
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 6,
+                ),
                 color: const Color(0xFFFDECEA),
                 child: Row(
                   children: [
-                    const Icon(Icons.error_outline,
-                        size: 16, color: Color(0xFFB3261E)),
+                    const Icon(
+                      Icons.error_outline,
+                      size: 16,
+                      color: Color(0xFFB3261E),
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -288,7 +327,7 @@ class _LocationSelectionScreenState extends State<LocationSelectionScreen> {
                 height: 200,
                 child: ListView.separated(
                   itemCount: _results.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  separatorBuilder: (_, _) => const Divider(height: 1),
                   itemBuilder: (context, i) {
                     final r = _results[i];
                     return ListTile(
@@ -301,13 +340,13 @@ class _LocationSelectionScreenState extends State<LocationSelectionScreen> {
                       ),
                       subtitle: Text(
                         '${r.latitude.toStringAsFixed(5)}, ${r.longitude.toStringAsFixed(5)}',
-                        style: const TextStyle(
-                          color: pulseMuted,
-                          fontSize: 11,
-                        ),
+                        style: const TextStyle(color: pulseMuted, fontSize: 11),
                       ),
-                      trailing: const Icon(Icons.chevron_right,
-                          size: 18, color: pulseMuted),
+                      trailing: const Icon(
+                        Icons.chevron_right,
+                        size: 18,
+                        color: pulseMuted,
+                      ),
                       onTap: () => _selectResult(r),
                     );
                   },
@@ -323,9 +362,12 @@ class _LocationSelectionScreenState extends State<LocationSelectionScreen> {
                 PulseMapMarker(
                   id: isPickup ? 'pickup' : 'destination',
                   point: _point,
-                  icon: isPickup ? Icons.location_on_rounded : Icons.flag_rounded,
+                  icon: isPickup
+                      ? Icons.location_on_rounded
+                      : Icons.flag_rounded,
                   color: isPickup ? pulseTeal : const Color(0xFFB3261E),
-                  label: _selectedLabel ?? (isPickup ? 'Pickup' : 'Destination'),
+                  label:
+                      _selectedLabel ?? (isPickup ? 'Pickup' : 'Destination'),
                 ),
               ],
               onTap: _onMapTap,
@@ -381,10 +423,7 @@ class _LocationSelectionScreenState extends State<LocationSelectionScreen> {
                 const SizedBox(height: 8),
                 const Text(
                   'Tap the map to move the pin. Confirm to save coordinates.',
-                  style: TextStyle(
-                    color: pulseMuted,
-                    fontSize: 12,
-                  ),
+                  style: TextStyle(color: pulseMuted, fontSize: 12),
                 ),
                 const SizedBox(height: 12),
                 SizedBox(

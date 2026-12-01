@@ -19,16 +19,32 @@ library;
 class PulseConfig {
   const PulseConfig._();
 
-  static const String supabaseUrl =
-      String.fromEnvironment('SUPABASE_URL', defaultValue: '');
+  static const String supabaseUrl = String.fromEnvironment(
+    'SUPABASE_URL',
+    defaultValue: '',
+  );
 
-  static const String supabaseAnonKey =
-      String.fromEnvironment('SUPABASE_ANON_KEY', defaultValue: '');
+  static const String supabaseAnonKey = String.fromEnvironment(
+    'SUPABASE_ANON_KEY',
+    defaultValue: '',
+  );
 
   /// The Android client ID of the Google OAuth app. Supabase needs this too — it is
   /// the same value entered in Supabase → Authentication → Providers → Google.
-  static const String googleClientId =
-      String.fromEnvironment('GOOGLE_CLIENT_ID', defaultValue: '');
+  static const String googleClientId = String.fromEnvironment(
+    'GOOGLE_CLIENT_ID',
+    defaultValue: '',
+  );
+
+  static const String mapsApiUrl = String.fromEnvironment(
+    'MAPS_API_URL',
+    defaultValue: '',
+  );
+
+  static const String mapsStyleUrl = String.fromEnvironment(
+    'MAPS_STYLE_URL',
+    defaultValue: '',
+  );
 
   static bool get hasGoogleClientId =>
       !_placeholders.contains(googleClientId.trim().toLowerCase()) &&
@@ -37,7 +53,12 @@ class PulseConfig {
   /// Placeholder values are treated as "not configured" rather than as a URL, so a
   /// forgotten copy of `.env.example` produces an honest configuration screen
   /// instead of a confusing network error.
-  static const List<String> _placeholders = <String>['', 'changeme', 'your-key', 'todo'];
+  static const List<String> _placeholders = <String>[
+    '',
+    'changeme',
+    'your-key',
+    'todo',
+  ];
 
   static bool get hasSupabase =>
       !_placeholders.contains(supabaseUrl.trim().toLowerCase()) &&
@@ -47,13 +68,13 @@ class PulseConfig {
   /// What is missing, in the order it should be fixed. The Integrations-style
   /// checklist in the web client uses the same phrasing, so the two agree.
   static List<String> get missing => <String>[
-        if (!supabaseUrl.startsWith('https://'))
-          'SUPABASE_URL (pass it with --dart-define=)'
-        else if (_placeholders.contains(supabaseUrl.trim().toLowerCase()))
-          'SUPABASE_URL is still a placeholder',
-        if (_placeholders.contains(supabaseAnonKey.trim().toLowerCase()))
-          'SUPABASE_ANON_KEY (publishable key only, never the service-role key)',
-      ];
+    if (!supabaseUrl.startsWith('https://'))
+      'SUPABASE_URL (pass it with --dart-define=)'
+    else if (_placeholders.contains(supabaseUrl.trim().toLowerCase()))
+      'SUPABASE_URL is still a placeholder',
+    if (_placeholders.contains(supabaseAnonKey.trim().toLowerCase()))
+      'SUPABASE_ANON_KEY (publishable key only, never the service-role key)',
+  ];
 
   static String get missingSummary =>
       missing.isEmpty ? 'Supabase is configured.' : missing.join('\n');

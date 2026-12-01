@@ -27,6 +27,33 @@ Vite proxies `/api` to `127.0.0.1:8000`, so the browser stays same-origin and no
 CORS configuration is needed. `npm run build` produces a static bundle in
 `dist/`; `npm run typecheck` runs `tsc --noEmit`.
 
+The MapLibre preview uses a demo style only in development. Set
+`VITE_MAP_STYLE_URL` to a licensed or Pulse-hosted style JSON URL in
+`partner-web/.env` before building a production bundle. The style URL is public
+configuration; do not put provider secrets in frontend variables.
+
+## Windows desktop build
+
+The Electron app uses the same web client and requires the Python service above:
+
+```powershell
+# Start the API in one terminal.
+cd pulse\services
+python run.py
+
+# Start Vite in another terminal.
+cd pulse\partner-web
+npm run dev
+
+# Start Electron in a third terminal.
+npm run electron:dev
+```
+
+For a Windows installer, run `npm run electron:package`; the installer is written
+under `release/`. The packaged app defaults to the API at
+`http://127.0.0.1:8000`; set `PULSE_API_URL` before launching it to use another
+service URL. The desktop client is not a standalone backend or offline client.
+
 ## The one rule this codebase follows
 
 **Nothing is invented.** The service forwards *your own* bearer token to

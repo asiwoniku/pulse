@@ -8,10 +8,7 @@ import '../config.dart';
 /// crash or a silent empty list. It names the exact flags to pass, because the
 /// alternative is a person staring at an error that means nothing.
 class ConfigurationScreen extends StatelessWidget {
-  const ConfigurationScreen({
-    super.key,
-    this.onOpenPreview,
-  });
+  const ConfigurationScreen({super.key, this.onOpenPreview});
 
   final VoidCallback? onOpenPreview;
 
@@ -30,7 +27,14 @@ class ConfigurationScreen extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  const Icon(Icons.settings_ethernet, size: 40),
+                  Center(
+                    child: Image.asset(
+                      'assets/brand/pulse-symbol.png',
+                      width: 76,
+                      height: 76,
+                      semanticLabel: 'Pulse',
+                    ),
+                  ),
                   const SizedBox(height: 16),
                   Text(
                     'Pulse is not connected yet',
