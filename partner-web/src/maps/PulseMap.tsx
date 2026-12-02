@@ -7,7 +7,8 @@
 /// MapLibre demo style; production must use a Pulse-owned or properly licensed
 /// tile source. The component never exposes service credentials to the browser.
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { Map as MapboxMap, Marker as MapboxMarker } from 'maplibre-gl'
+import { Map as MapboxMap, Marker as MapboxMarker, setWorkerUrl } from 'maplibre-gl'
+import mapWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import 'maplibre-gl/dist/maplibre-gl.css'
 
 export interface PulseMapMarker {
@@ -46,6 +47,8 @@ const DEVELOPMENT_STYLE =
   'https://demotiles.maplibre.org/style.json'
 const MAP_STYLE =
   import.meta.env.VITE_MAP_STYLE_URL || (import.meta.env.DEV ? DEVELOPMENT_STYLE : '')
+
+setWorkerUrl(mapWorkerUrl)
 
 export function PulseMap({
   width = '100%',

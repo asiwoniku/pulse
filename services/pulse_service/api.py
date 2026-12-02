@@ -67,6 +67,7 @@ ALLOWED_RPC = {
     "withdraw_offer",
     "expire_stale_offers",
     "record_shipment_event",
+    "mark_notification_read",
 }
 PATCHABLE_COLUMNS = {
     "status",
@@ -935,13 +936,13 @@ def _notifications(request: Request) -> tuple[int, Any]:
     rows = request.db().select(
         "notifications",
         "select=id,order_id,channel,template_key,title,body,status,failure_reason,"
-        f"created_at,sent_at&business_id=eq.{business_id}"
+        f"created_at,sent_at,read_at&business_id=eq.{business_id}"
         "&order=created_at.desc&limit=50",
         token,
     ) or []
     return 200, {
         "notifications": rows,
-        "note": "Delivery status is reported by the configured provider, if any.",
+        "note": "In-app notices record order changes; external delivery depends on provider configuration.",
     }
 
 

@@ -91,6 +91,20 @@ class WorkspaceRecordRoutesTests(unittest.TestCase):
         )
         self.assertEqual(db.calls[0][3], "user-token")
 
+    def test_notifications_include_read_state_and_use_workspace_filter(self):
+        notification = {"id": "notice-1", "read_at": None}
+        db = FakeDatabase(rows={"notifications": [notification]})
+
+        status, payload = _notifications(
+            request(db, query={"business_id": BUSINESS_ID})
+        )
+
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["notifications"], [notification])
+        self.assertIn("read_at", db.calls[0][2])
+        self.assertIn(f"business_id=eq.{BUSINESS_ID}", db.calls[0][2])
+        self.assertEqual(db.calls[0][3], "user-token")
+
     def test_moving_request_create_rejects_invalid_input_without_writing(self):
         db = FakeDatabase()
         invalid_bodies = [

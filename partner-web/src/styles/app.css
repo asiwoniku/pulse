@@ -433,6 +433,14 @@ code,
   background: var(--surface-sunken);
 }
 
+.notification-item--unread {
+  box-shadow: inset 3px 0 var(--teal-600);
+}
+
+.notification-item:disabled {
+  cursor: progress;
+}
+
 .notification-item span,
 .notification-item small {
   color: var(--text-muted);

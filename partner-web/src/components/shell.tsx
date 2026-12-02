@@ -1,5 +1,5 @@
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { NAV } from '../nav/navConfig'
 import {
   IconAlert,
@@ -28,7 +28,7 @@ import {
 } from './icons'
 import { useSession } from '../state/session'
 import { isDemoMode, setDemoMode, DEMO_MESSAGE, workspaceRecords } from '../lib/api'
-import { useQuery } from '../state/useQuery'
+import { useAction, useQuery } from '../state/useQuery'
 
 /**
  * The demo switch.
@@ -295,12 +295,22 @@ export function TopBar({
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const businessId = activeBusiness?.id ?? null
   const notifications = useQuery(
-    notificationsOpen && businessId
+    businessId
       ? () => workspaceRecords.notifications(businessId)
       : null,
-    [businessId, notificationsOpen],
+    [businessId],
+  )
+  const markRead = useAction((notificationId: string) =>
+    workspaceRecords.markNotificationRead(notificationId),
   )
   const entries = notifications.data?.notifications ?? []
+  const unreadCount = entries.filter((item: Record<string, unknown>) => !item.read_at).length
+
+  useEffect(() => {
+    if (!businessId) return
+    const timer = window.setInterval(notifications.reload, 30_000)
+    return () => window.clearInterval(timer)
+  }, [businessId, notifications.reload])
 
   return (
     <header className="topbar">
@@ -356,12 +366,13 @@ export function TopBar({
           <button
             type="button"
             className="topbar__icon"
-            aria-label="Notifications"
+            aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`}
             aria-expanded={notificationsOpen}
             aria-controls="notification-panel"
             onClick={() => setNotificationsOpen((open) => !open)}
           >
             <IconBell size={18} />
+            {unreadCount ? <span className="notification-dot" aria-hidden="true" /> : null}
           </button>
           {notificationsOpen ? (
             <section className="notification-panel" id="notification-panel" aria-label="Recent notifications">
@@ -374,24 +385,46 @@ export function TopBar({
               ) : notifications.initial ? (
                 <div className="notification-panel__state" role="status">Loading notifications…</div>
               ) : entries.length ? (
-                <ul className="notification-list">
-                  {entries.map((item) => (
+                <>
+                  {markRead.error ? (
+                    <div className="notification-panel__state" role="alert">
+                      {markRead.error.message}
+                    </div>
+                  ) : null}
+                  <ul className="notification-list">
+                  {entries.map((item: Record<string, unknown>) => (
                     <li key={String(item.id)}>
                       <button
                         type="button"
-                        className="notification-item"
+                        className={`notification-item${item.read_at ? '' : ' notification-item--unread'}`}
+                        disabled={markRead.pending}
                         onClick={() => {
-                          setNotificationsOpen(false)
-                          navigate('/app/shipments')
+                          const openShipments = () => {
+                            setNotificationsOpen(false)
+                            navigate('/app/shipments')
+                          }
+                          if (item.read_at) {
+                            openShipments()
+                            return
+                          }
+                          void markRead.run(String(item.id)).then((result) => {
+                            if (result !== null) {
+                              notifications.reload()
+                              openShipments()
+                            }
+                          })
                         }}
                       >
                         <strong>{String(item.title ?? 'Notification')}</strong>
                         <span>{String(item.body ?? '')}</span>
-                        <small>{String(item.status ?? 'unknown')} · {String(item.channel ?? 'in-app')}</small>
+                        <small>
+                          {item.read_at ? 'Read' : 'Unread'} · {String(item.channel ?? 'in-app')}
+                        </small>
                       </button>
                     </li>
                   ))}
-                </ul>
+                  </ul>
+                </>
               ) : (
                 <div className="notification-panel__state">No notifications in this workspace.</div>
               )}

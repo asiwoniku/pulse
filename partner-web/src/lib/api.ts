@@ -603,6 +603,7 @@ export const geo = {
 
 export interface WorkspaceRecords {
   notifications: (businessId: string) => Promise<any>
+  markNotificationRead: (notificationId: string) => Promise<any>
   moving: (businessId: string) => Promise<any>
   createMoving: (input: any) => Promise<any>
   documents: (businessId: string) => Promise<any>
@@ -613,6 +614,8 @@ export interface WorkspaceRecords {
 
 export const workspaceRecords: any = {
   notifications: (businessId: string) => get<any>(`/api/notifications?business_id=${businessId}`),
+  markNotificationRead: (notificationId: string) =>
+    post<any>('/api/rpc/mark_notification_read', { p_notification_id: notificationId }),
   moving: (businessId: string) => get<any>(`/api/moving-requests?business_id=${businessId}`),
   createMoving: (input: any) => post<any>('/api/moving-requests', input),
   documents: (businessId: string) => get<any>(`/api/documents?business_id=${businessId}`),

@@ -45,6 +45,19 @@ class RpcAllowlistTests(unittest.TestCase):
     def test_legacy_unimplemented_create_order_alias_is_not_exposed(self):
         self.assertNotIn("create_order", ALLOWED_RPC)
 
+    def test_mark_notification_read_is_allowlisted_and_forwards_user_token(self):
+        db = FakeDatabase()
+        body = {"p_notification_id": "notification-id"}
+
+        status, response = _rpc(request(db, "mark_notification_read", body))
+
+        self.assertEqual(status, 201)
+        self.assertEqual(response, {"id": "created"})
+        self.assertEqual(
+            db.calls,
+            [("mark_notification_read", body, "user-token")],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
