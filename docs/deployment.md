@@ -103,7 +103,7 @@ Dockerfile copies the whole `services/` tree, and a developer's `services/.env` 
 | `PULSE_HOST` | in Docker | must be `0.0.0.0`; the `127.0.0.1` default binds loopback inside the container and answers connection-refused to everything outside |
 | `PORT` | in Docker | set by Fly/Render/Railway/Cloud Run; `PULSE_PORT` still works locally |
 | `PULSE_WEB_ROOT` | no | Docker sets it to `/srv/web` to put the React client at `/`. **Leave it unset on Vercel**: there the CDN serves the client and the function only ever receives `/api/*`. Unset, the service serves the older dispatcher portal from `pulse_service/portal/`, which is the local `python run.py` behaviour |
-| `MAPS_*`, `PAYSTACK_*`, `FLUTTERWAVE_*`, `WHATSAPP_*`, `FCM_*`, `SMTP_*` | no | each stays in its honest "not configured" state until set |
+| `MAPS_*`, `VITE_MAP_STYLE_URL`, `PAYSTACK_*`, `FLUTTERWAVE_*`, `WHATSAPP_*`, `FCM_*`, `SMTP_*` | no | each stays in its honest "not configured" state until set |
 
 An unconfigured provider is not an error. `/api/status` reports which ones are live,
 and the UI renders what is missing instead of inventing data.
@@ -141,8 +141,9 @@ These live in the dashboard and **cannot** be set from SQL or `.env`:
 
 ### 3. Migrations
 
-The database already has `0001`–`0024` applied (verified against the live project). If
-you ever reset it:
+The coordinate-aware order-creation flow requires migration `0027` in addition to
+the schema already applied to the live project. Apply pending migrations before
+deploying clients that call `create_delivery_order_with_locations`:
 
 ```bash
 supabase link --project-ref jqzsylkegjawhvlqaizj

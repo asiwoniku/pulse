@@ -8,7 +8,7 @@
 /// tile source. The component never exposes service credentials to the browser.
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Map as MapboxMap, Marker as MapboxMarker } from 'maplibre-gl'
-import 'maplibre-gl/dist/maplibre.css'
+import 'maplibre-gl/dist/maplibre-gl.css'
 
 export interface PulseMapMarker {
   id: string

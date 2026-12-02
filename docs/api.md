@@ -34,6 +34,7 @@ Reads: `businesses`, `business_members`, `business_invitations` (staff only),
 | RPC | Parameters | Returns | Fails when |
 |---|---|---|---|
 | `create_delivery_order` | `p_business_id`, `p_customer_name`, `p_customer_phone`, `p_pickup_text`, `p_destination_text`, `p_description?`, `p_parcel_details?`, `p_service_type?`, `p_price_amount?`, `p_payment_method?`, `p_scheduled_at?` | `orders` | caller cannot operate; phone not E.164; pickup or destination under 3 chars |
+| `create_delivery_order_with_locations` | `create_delivery_order` parameters plus `p_pickup_latitude?`, `p_pickup_longitude?`, `p_destination_latitude?`, `p_destination_longitude?` | `orders` linked to optional real `locations` | same creation checks; coordinate pairs must be complete and in valid ranges |
 | `assign_driver` | `p_order_id`, `p_driver_id`, `p_assignment_type?`, `p_scheduled_start?`, `p_notes?` | `driver_assignments` | caller cannot operate; order not assignable; driver outside this business |
 | `cancel_assignment` | `p_assignment_id`, `p_reason?` | `void` | caller cannot operate; assignment no longer current |
 | `respond_to_assignment` | `p_assignment_id`, `p_accept boolean`, `p_reason?` | `driver_assignments` | caller is not that driver |

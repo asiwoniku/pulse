@@ -97,6 +97,8 @@ class ShipmentEvent {
     this.orderStatusFrom,
     this.orderStatusTo,
     this.occurredAt,
+    this.latitude,
+    this.longitude,
   });
 
   final String eventId;
@@ -111,6 +113,8 @@ class ShipmentEvent {
   final String? orderStatusFrom;
   final String? orderStatusTo;
   final DateTime? occurredAt;
+  final double? latitude;
+  final double? longitude;
 
   bool get isVerified => verificationStatus == 'verified';
 
@@ -127,6 +131,8 @@ class ShipmentEvent {
         orderStatusFrom: j['order_status_from'] as String?,
         orderStatusTo: j['order_status_to'] as String?,
         occurredAt: DateTime.tryParse((j['occurred_at'] as String?) ?? ''),
+        latitude: (j['latitude'] as num?)?.toDouble(),
+        longitude: (j['longitude'] as num?)?.toDouble(),
       );
 }
 

@@ -408,7 +408,7 @@ class PulseData {
           .from('pulse_shipment_events')
           .select(
             'event_id,event_type,source_type,source_reference,occurred_at,received_at,'
-            'location,verification_status,order_status_from,order_status_to',
+            'location,latitude,longitude,verification_status,order_status_from,order_status_to',
           )
           .eq('shipment_id', shipmentId)
           .order('occurred_at', ascending: false)
@@ -444,6 +444,55 @@ class PulseData {
       return (rows as List<dynamic>)
           .map((r) => OrderRow.fromJson(Map<String, dynamic>.from(r as Map)))
           .toList();
+    } on PostgrestException catch (e) {
+      throw PulseApiError.fromPostgrest(e);
+    }
+  }
+
+  /// Creates an order with optional map-selected coordinates in one database
+  /// transaction. Shipment identity and its CREATED event are added by triggers.
+  Future<OrderRow> createDeliveryOrder({
+    required String businessId,
+    required String customerName,
+    required String customerPhone,
+    required String pickupText,
+    required String destinationText,
+    double? pickupLatitude,
+    double? pickupLongitude,
+    double? destinationLatitude,
+    double? destinationLongitude,
+    String? description,
+    String serviceType = 'delivery',
+    double? priceAmount,
+  }) async {
+    await _guardDemo('Creating an order needs a live account.');
+    try {
+      final response = await _client.rpc(
+        'create_delivery_order_with_locations',
+        params: <String, dynamic>{
+          'p_business_id': businessId,
+          'p_customer_name': customerName.trim(),
+          'p_customer_phone': customerPhone.trim(),
+          'p_pickup_text': pickupText.trim(),
+          'p_destination_text': destinationText.trim(),
+          'p_pickup_latitude': pickupLatitude,
+          'p_pickup_longitude': pickupLongitude,
+          'p_destination_latitude': destinationLatitude,
+          'p_destination_longitude': destinationLongitude,
+          'p_description': description?.trim(),
+          'p_service_type': serviceType,
+          'p_price_amount': priceAmount,
+        },
+      );
+      final row = response is List
+          ? (response.isEmpty ? null : response.first)
+          : response;
+      if (row is! Map) {
+        throw const PulseApiError(
+          'The service did not return the created order.',
+        );
+      }
+      return OrderRow.fromJson(Map<String, dynamic>.from(row));
     } on PostgrestException catch (e) {
       throw PulseApiError.fromPostgrest(e);
     }

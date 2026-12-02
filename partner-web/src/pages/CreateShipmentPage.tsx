@@ -4,7 +4,8 @@ import { ApiError, operations, type Order } from '../lib/api'
 import { useAction } from '../state/useQuery'
 import { useSession } from '../state/session'
 import { Banner, PageHeader, Panel } from '../components/ui'
-import { AddressInput } from '../components/AddressInput'
+import { AddressInput, type AddressCandidate } from '../components/AddressInput'
+import { PulseMap, type PulseMapMarker } from '../maps/PulseMap'
 
 /**
  * Create shipment — a guided multi-step form rather than one long wall of inputs.
@@ -21,6 +22,10 @@ interface Draft {
   customer_phone: string
   pickup_text: string
   destination_text: string
+  pickup_latitude: number | null
+  pickup_longitude: number | null
+  destination_latitude: number | null
+  destination_longitude: number | null
   description: string
   service_type: string
   price_amount: string
@@ -31,6 +36,10 @@ const EMPTY: Draft = {
   customer_phone: '',
   pickup_text: '',
   destination_text: '',
+  pickup_latitude: null,
+  pickup_longitude: null,
+  destination_latitude: null,
+  destination_longitude: null,
   description: '',
   service_type: 'delivery',
   price_amount: '',
@@ -50,14 +59,19 @@ export function CreateShipmentPage() {
   const [step, setStep] = useState(0)
   const [draft, setDraft] = useState<Draft>(EMPTY)
   const [created, setCreated] = useState<Order | null>(null)
+  const [mapTarget, setMapTarget] = useState<'pickup' | 'destination'>('pickup')
 
   const submit = useAction(async () => {
     const result = await operations.createOrder({
       p_business_id: activeBusiness!.id,
       p_customer_name: draft.customer_name.trim(),
-      p_customer_phone: draft.customer_phone.trim() || null,
+      p_customer_phone: draft.customer_phone.trim(),
       p_pickup_text: draft.pickup_text.trim(),
       p_destination_text: draft.destination_text.trim(),
+      p_pickup_latitude: draft.pickup_latitude,
+      p_pickup_longitude: draft.pickup_longitude,
+      p_destination_latitude: draft.destination_latitude,
+      p_destination_longitude: draft.destination_longitude,
       p_description: draft.description.trim() || null,
       p_service_type: draft.service_type,
       p_price_amount: draft.price_amount.trim() ? Number(draft.price_amount) : null,
@@ -79,12 +93,57 @@ export function CreateShipmentPage() {
     setDraft((d) => ({ ...d, [key]: value }))
   }
 
+  function setAddress(
+    address: 'pickup' | 'destination',
+    value: string,
+    candidate?: AddressCandidate,
+  ) {
+    setDraft((current) => ({
+      ...current,
+      [`${address}_text`]: value,
+      [`${address}_latitude`]: candidate?.lat ?? null,
+      [`${address}_longitude`]: candidate?.lng ?? null,
+    }))
+  }
+
+  function setMapPoint(point: { lng: number; lat: number }) {
+    setDraft((current) => ({
+      ...current,
+      [`${mapTarget}_latitude`]: point.lat,
+      [`${mapTarget}_longitude`]: point.lng,
+    }))
+  }
+
+  const locationMarkers: PulseMapMarker[] = [
+    ...(draft.pickup_latitude !== null && draft.pickup_longitude !== null
+      ? [{
+          id: 'pickup',
+          lat: draft.pickup_latitude,
+          lng: draft.pickup_longitude,
+          label: 'Pickup',
+          color: '#176b64',
+        }]
+      : []),
+    ...(draft.destination_latitude !== null && draft.destination_longitude !== null
+      ? [{
+          id: 'destination',
+          lat: draft.destination_latitude,
+          lng: draft.destination_longitude,
+          label: 'Destination',
+          color: '#b3261e',
+        }]
+      : []),
+  ]
+
   const stepValid = (() => {
     switch (step) {
       case 1:
         return draft.pickup_text.trim().length > 2 && draft.destination_text.trim().length > 2
       case 2:
-        return draft.customer_name.trim().length > 1
+        return (
+          draft.customer_name.trim().length > 1 &&
+          /^\+[1-9]\d{6,14}$/.test(draft.customer_phone.trim())
+        )
       case 3:
         return draft.price_amount === '' || Number(draft.price_amount) >= 0
       default:
@@ -198,7 +257,8 @@ if (created) {
                 id="pickup"
                 label="Pickup address"
                 value={draft.pickup_text}
-                onChange={(v) => set('pickup_text', v)}
+                onChange={(v) => setAddress('pickup', v)}
+                onSelect={(candidate) => setAddress('pickup', candidate.label, candidate)}
                 placeholder="Start typing a street, landmark or area"
                 required
               />
@@ -206,10 +266,50 @@ if (created) {
                 id="destination"
                 label="Destination address"
                 value={draft.destination_text}
-                onChange={(v) => set('destination_text', v)}
+                onChange={(v) => setAddress('destination', v)}
+                onSelect={(candidate) => setAddress('destination', candidate.label, candidate)}
                 placeholder="Start typing a street, landmark or area"
                 required
               />
+              <div className="field field--full">
+                <label>Pin exact locations</label>
+                <p className="field__hint">
+                  Choose a point on the map or select a geocoded address suggestion.
+                  Coordinates are saved only when you choose them.
+                </p>
+                <div className="row-actions">
+                  <button
+                    type="button"
+                    className={`btn ${mapTarget === 'pickup' ? 'btn--primary' : 'btn--secondary'}`}
+                    onClick={() => setMapTarget('pickup')}
+                  >
+                    {draft.pickup_latitude === null ? 'Set pickup pin' : 'Move pickup pin'}
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn ${mapTarget === 'destination' ? 'btn--primary' : 'btn--secondary'}`}
+                    onClick={() => setMapTarget('destination')}
+                  >
+                    {draft.destination_latitude === null ? 'Set destination pin' : 'Move destination pin'}
+                  </button>
+                </div>
+                <PulseMap
+                  height="300px"
+                  markers={locationMarkers}
+                  onClick={setMapPoint}
+                  attribution
+                />
+                <span className="field__hint" role="status">
+                  Tap the map to set the {mapTarget} pin.
+                  {mapTarget === 'pickup'
+                    ? draft.pickup_latitude !== null
+                      ? ` Selected: ${draft.pickup_latitude.toFixed(5)}, ${draft.pickup_longitude?.toFixed(5)}`
+                      : ''
+                    : draft.destination_latitude !== null
+                      ? ` Selected: ${draft.destination_latitude.toFixed(5)}, ${draft.destination_longitude?.toFixed(5)}`
+                      : ''}
+                </span>
+              </div>
               <div className="field field--full">
                 <label htmlFor="description">Description / contents</label>
                 <textarea
@@ -242,7 +342,15 @@ if (created) {
                   className="input"
                   value={draft.customer_phone}
                   onChange={(e) => set('customer_phone', e.target.value)}
+                  type="tel"
+                  inputMode="tel"
+                  placeholder="+2348012345678"
+                  aria-describedby="phone-hint"
+                  required
                 />
+                <span className="field__hint" id="phone-hint">
+                  Use international E.164 format, for example +2348012345678.
+                </span>
               </div>
             </div>
           ) : null}

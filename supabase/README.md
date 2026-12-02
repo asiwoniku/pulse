@@ -1,6 +1,6 @@
 # Supabase schema
 
-Twenty-six migrations build the control plane: schema, the order state machine,
+Twenty-seven migrations build the control plane: schema, the order state machine,
 marketplace offers, canonical shipment identities and event history, RBAC, and
 row level security. The platform admin surface is a separate, profile-only
 control plane. Nothing in here contains demo data.
@@ -50,6 +50,7 @@ leaves an empty but fully functional database. That is the intended state.
 | 0024 | closes every application RPC to `PUBLIC`/`anon`, then re-grants the client-facing set to `authenticated` |
 | 0025 | partner-issued driver login identifiers and business branding |
 | 0026 | isolated platform organisation controls, manual verification records, admin audit RPCs, and no global admin bypass through partner RLS |
+| 0027 | atomic order creation with pickup/destination coordinates |
 
 ## The marketplace in one paragraph
 

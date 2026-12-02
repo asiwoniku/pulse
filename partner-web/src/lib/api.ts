@@ -402,6 +402,24 @@ export interface Order {
   } | null
 }
 
+export interface CreateDeliveryOrderInput {
+  p_business_id: string
+  p_customer_name: string
+  p_customer_phone: string
+  p_pickup_text: string
+  p_destination_text: string
+  p_pickup_latitude?: number | null
+  p_pickup_longitude?: number | null
+  p_destination_latitude?: number | null
+  p_destination_longitude?: number | null
+  p_description?: string | null
+  p_parcel_details?: Record<string, unknown>
+  p_service_type?: 'delivery' | 'moving' | 'errand' | 'freight'
+  p_price_amount?: number | null
+  p_payment_method?: string | null
+  p_scheduled_at?: string | null
+}
+
 export const ShipmentStatus = {
   DRAFT: 'draft',
   PENDING: 'pending',
@@ -523,11 +541,13 @@ export const operations: any = {
   respondToOffer: (offerId: string, input: any) => post<any>(`/api/rpc/respond_to_offer/${offerId}`, input),
   withdrawOffer: (offerId: string) => post<any>(`/api/rpc/withdraw_offer/${offerId}`, {}),
   board: (input: any) => post<any>('/api/rpc/board', input),
-  listShipments: (businessId: string) => get<any>(`/api/businesses/${encodeURIComponent(businessId)}/shipments`),
+  listShipments: (businessId: string) =>
+    get<any>(`/api/shipments?business_id=${encodeURIComponent(businessId)}`),
   detail: (shipmentId: string) => get<any>(`/api/shipments/${shipmentId}`),
   recordEvent: (input: any) => post<any>('/api/rpc/record_event', input),
   listOrders: (businessId: string) => get<any>(`/api/businesses/${encodeURIComponent(businessId)}/orders`),
-  createOrder: (input: any) => post<any>('/api/rpc/create_order', input),
+  createOrder: (input: CreateDeliveryOrderInput) =>
+    post<Order>('/api/rpc/create_delivery_order_with_locations', input),
   drivers: (businessId: string) => get<any>(`/api/drivers?business_id=${businessId}`),
   customers: (businessId: string) => get<any>(`/api/customers?business_id=${businessId}`),
   vehicles: (businessId: string) => get<any>(`/api/vehicles?business_id=${businessId}`),
@@ -536,8 +556,33 @@ export const operations: any = {
 };
 
 export const shipments: any = {
-  list: (businessId: string) => get<any>(`/api/businesses/${encodeURIComponent(businessId)}/shipments`),
-  detail: (shipmentId: string) => get<any>(`/api/shipments/${shipmentId}`),
+  list: (
+    businessId: string,
+    offset = 0,
+    limit = 25,
+    query = '',
+  ) => {
+    const params = new URLSearchParams({
+      business_id: businessId,
+      offset: String(offset),
+      limit: String(limit),
+    })
+    if (query.trim()) params.set('q', query.trim())
+    return get<any>(`/api/shipments?${params.toString()}`)
+  },
+  detail: async (shipmentId: string) => {
+    const response = await get<any>(
+      `/api/shipments/${encodeURIComponent(shipmentId)}`,
+    )
+    if (!response.shipment) return response
+    return {
+      ...response.shipment,
+      order: response.order,
+      events: response.events ?? [],
+      events_truncated: response.events_truncated ?? false,
+      note: response.note,
+    }
+  },
   recordEvent: (input: any) => post<any>('/api/rpc/record_event', input),
 };
 

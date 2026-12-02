@@ -51,6 +51,7 @@ ALLOWED_RPC = {
     "accept_invitation",
     "register_device",
     "create_delivery_order",
+    "create_delivery_order_with_locations",
     "assign_driver",
     "cancel_assignment",
     "respond_to_assignment",

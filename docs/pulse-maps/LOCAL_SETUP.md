@@ -9,7 +9,7 @@
 
 | Tool | Required for | Notes |
 |------|-------------|-------|
-| Node.js (18+) | Partner web | Available at `C:\Program Files\nodejs` |
+| Node.js `>=22.12.0` | Partner web and Windows packaging | Required by patched Electron build dependencies |
 | Flutter SDK `>=3.44.0` (Dart `^3.12.2`) | Mobile app | Required |
 | Docker + Compose | Mapping services (Valhalla, Photon, tiles) | Optional for local dev |
 | Python 3.12 | Backend service | Already used by `pulse_service` |

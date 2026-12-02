@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../data/models.dart';
 import '../data/pulse_data.dart';
+import '../maps/map_config.dart';
+import '../maps/maplibre_map_view.dart';
 import 'live_app.dart';
+import 'create_order_screen.dart';
 
 /// Inside one workspace: the live shipment list and order list.
 ///
@@ -62,6 +65,25 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
         appBar: AppBar(
           title: Text(widget.workspace.name),
           actions: <Widget>[
+            if (!widget.data.app.isPulser && !PulseData.isDemoMode)
+              IconButton(
+                tooltip: 'Create order',
+                icon: const Icon(Icons.add_box_outlined),
+                onPressed: () async {
+                  final created = await Navigator.of(context).push<bool>(
+                    MaterialPageRoute(
+                      builder: (_) => CreateOrderScreen(
+                        data: widget.data,
+                        businessId: widget.workspace.id,
+                      ),
+                    ),
+                  );
+                  if (created == true && mounted) {
+                    setState(() => _generation++);
+                    _load();
+                  }
+                },
+              ),
             IconButton(
               tooltip: 'Reload',
               icon: const Icon(Icons.refresh),
@@ -231,28 +253,68 @@ class _ShipmentDetailState extends State<ShipmentDetail> {
                   'The chain of custody begins when the first event is recorded.',
             );
           }
-          return ListView.separated(
-            itemCount: events.length,
-            separatorBuilder: (_, _) => const Divider(height: 1),
-            itemBuilder: (BuildContext context, int i) {
-              final ShipmentEvent e = events[i];
-              return ListTile(
-                title: Text(e.eventType.replaceAll('_', ' ').toLowerCase()),
-                // A partner-submitted event stays pending review, and saying so is
-                // the point: it must never read as proof of anything.
-                subtitle: Text(
-                  <String?>[
-                    e.location,
-                    if (e.isPendingReview) 'Pending review',
-                    if (e.isVerified) 'Verified',
-                  ].whereType<String>().join(' · '),
+          final verifiedLocations = events
+              .where(
+                (event) =>
+                    event.isVerified &&
+                    event.latitude != null &&
+                    event.longitude != null &&
+                    event.latitude!.isFinite &&
+                    event.latitude! >= -90 &&
+                    event.latitude! <= 90 &&
+                    event.longitude!.isFinite &&
+                    event.longitude! >= -180 &&
+                    event.longitude! <= 180,
+              )
+              .toList(growable: false);
+          return ListView(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: PulseMap(
+                  height: 240,
+                  markers: verifiedLocations
+                      .map(
+                        (event) => PulseMapMarker(
+                          id: event.eventId,
+                          point: LatLng(event.latitude!, event.longitude!),
+                          label: event.location ?? event.eventType,
+                        ),
+                      )
+                      .toList(growable: false),
                 ),
-                trailing: Text(
-                  e.sourceType,
-                  style: Theme.of(context).textTheme.labelSmall,
+              ),
+              if (verifiedLocations.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
+                  child: Text(
+                    'No verified GPS locations have been recorded for this shipment yet.',
+                    textAlign: TextAlign.center,
+                  ),
                 ),
-              );
-            },
+              ...List<Widget>.generate(events.length * 2 - 1, (int index) {
+                if (index.isOdd) return const Divider(height: 1);
+                final int eventIndex = index ~/ 2;
+                final ShipmentEvent e = events[eventIndex];
+                return ListTile(
+                  title: Text(e.eventType.replaceAll('_', ' ').toLowerCase()),
+                  // A partner-submitted event stays pending review, and saying so is
+                  // the point: it must never read as proof of anything.
+                  subtitle: Text(
+                    <String?>[
+                      e.location,
+                      if (e.isPendingReview) 'Pending review',
+                      if (e.isVerified) 'Verified',
+                    ].whereType<String>().join(' · '),
+                  ),
+                  trailing: Text(
+                    e.sourceType,
+                    style: Theme.of(context).textTheme.labelSmall,
+                  ),
+                );
+              }),
+            ],
           );
         },
       ),

@@ -73,6 +73,7 @@ class _PulseMapState extends State<PulseMap> {
   bool _mapReady = false;
   bool _styleLoaded = false;
   bool _syncingMarkers = false;
+  bool _markersNeedSync = false;
   String? _error;
 
   @override
@@ -96,28 +97,39 @@ class _PulseMapState extends State<PulseMap> {
 
   Future<void> _syncMarkers() async {
     final ctl = _controller;
-    if (ctl == null || !_styleLoaded || _syncingMarkers) return;
+    if (ctl == null || !_styleLoaded) return;
+    if (_syncingMarkers) {
+      _markersNeedSync = true;
+      return;
+    }
     _syncingMarkers = true;
     try {
-      await ctl.removeCircles(_circles);
-      _circles.clear();
-      for (final marker in widget.markers) {
-        _circles.add(
-          await ctl.addCircle(
-            maplibre.CircleOptions(
-              geometry: maplibre.LatLng(
-                marker.point.latitude,
-                marker.point.longitude,
+      do {
+        _markersNeedSync = false;
+        await ctl.removeCircles(List<maplibre.Circle>.of(_circles));
+        _circles.clear();
+        final markers = List<PulseMapMarker>.of(widget.markers);
+        for (final marker in markers) {
+          _circles.add(
+            await ctl.addCircle(
+              maplibre.CircleOptions(
+                geometry: maplibre.LatLng(
+                  marker.point.latitude,
+                  marker.point.longitude,
+                ),
+                circleRadius: 9,
+                circleColor: _colorHex(marker.color),
+                circleStrokeColor: '#FFFFFF',
+                circleStrokeWidth: 3,
+                circleOpacity: 1,
               ),
-              circleRadius: 9,
-              circleColor: _colorHex(marker.color),
-              circleStrokeColor: '#FFFFFF',
-              circleStrokeWidth: 3,
-              circleOpacity: 1,
             ),
-          ),
-        );
-      }
+          );
+        }
+        if (!_sameMarkers(markers, widget.markers)) {
+          _markersNeedSync = true;
+        }
+      } while (_markersNeedSync && mounted);
       if (mounted) setState(() => _error = null);
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
@@ -218,6 +230,22 @@ class _PulseMapState extends State<PulseMap> {
 
   String _colorHex(Color color) =>
       '#${(color.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
+
+  bool _sameMarkers(List<PulseMapMarker> first, List<PulseMapMarker> second) {
+    if (first.length != second.length) return false;
+    for (var index = 0; index < first.length; index++) {
+      final a = first[index];
+      final b = second[index];
+      if (a.id != b.id ||
+          a.point.latitude != b.point.latitude ||
+          a.point.longitude != b.point.longitude ||
+          a.color != b.color ||
+          a.label != b.label) {
+        return false;
+      }
+    }
+    return true;
+  }
 }
 
 /// Placeholder widget shown when MapLibre is not yet configured.

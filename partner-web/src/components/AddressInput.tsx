@@ -28,6 +28,7 @@ export function AddressInput({
   label,
   value,
   onChange,
+  onSelect,
   placeholder,
   required,
 }: {
@@ -35,6 +36,7 @@ export function AddressInput({
   label: string
   value: string
   onChange: (value: string) => void
+  onSelect?: (candidate: AddressCandidate) => void
   placeholder?: string
   required?: boolean
 }) {
@@ -132,6 +134,7 @@ export function AddressInput({
                     className="address-suggestions__item"
                     onClick={() => {
                       onChange(candidate.label)
+                      onSelect?.(candidate)
                       setOpen(false)
                     }}
                   >

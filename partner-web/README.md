@@ -13,6 +13,7 @@ pulse/supabase/        migrations; the database is the authority
 ## Running it
 
 The service must be running first, because this app has no data of its own.
+Use Node.js `>=22.12.0` for the partner app and its Electron packaging toolchain.
 
 ```powershell
 cd pulse\services
@@ -129,10 +130,17 @@ decorative with the meaning carried by adjacent text.
 
 ## Known gaps
 
-* Global search and notifications are present but disabled — no index or feed
-  exists yet.
-* Driver-side transitions (`respond_to_assignment`, `record_delivery_attempt`,
-  `capture_proof_of_delivery`) still live only in the mobile client; the partner
-  portal moves orders forward but does not act as a driver.
-* Creating a shipment does not yet emit a first tracking event; Postgres creates
-  the shipment identity automatically when the order row is written.
+* Global search currently searches canonical shipment references; richer customer,
+  order, and address search needs a server-side index and authorization-aware API.
+* Notifications show recorded delivery attempts for the selected workspace. There
+  is no unread/read state or live push feed yet; those require a persisted
+  notification-generation workflow and client subscription.
+* Driver accept/decline, delivery attempts, and proof of delivery are in the
+  separate Pulser driver app by design, not in the partner dispatch portal.
+* PostgreSQL creates each shipment and its verified `CREATED` event transactionally
+  when its order is created. Migration `0027` adds optional, user-selected pickup
+  and destination coordinates to that live order path; apply pending migrations
+  before using the coordinate-aware RPC in a deployed database.
+* Production maps and geocoding still need a configured licensed/hosted style and
+  an operational mapping provider. Provider credentials and release signing are
+  intentionally not fabricated in this repository.
