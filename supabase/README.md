@@ -51,7 +51,7 @@ leaves an empty but fully functional database. That is the intended state.
 | 0025 | partner-issued driver login identifiers and business branding |
 | 0026 | isolated platform organisation controls, manual verification records, admin audit RPCs, and no global admin bypass through partner RLS |
 | 0027 | atomic order creation with pickup/destination coordinates |
-| 0028 | in-app order-change notifications with per-user read acknowledgements |
+| 0028 | in-app order-change notifications with per-user read receipts |
 
 ## The marketplace in one paragraph
 

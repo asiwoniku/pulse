@@ -1,8 +1,20 @@
 -- 0028: persist in-app notices for order creation/status changes and let users
 -- acknowledge them without granting client-side notification writes.
 
-alter table public.notifications
-  add column read_at timestamptz;
+create table public.notification_reads (
+  notification_id uuid not null references public.notifications (id) on delete cascade,
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  read_at timestamptz not null default now(),
+  primary key (notification_id, user_id)
+);
+
+alter table public.notification_reads enable row level security;
+revoke all on public.notification_reads from anon, authenticated;
+grant select on public.notification_reads to authenticated;
+
+create policy notification_reads_self on public.notification_reads
+  for select to authenticated
+  using (user_id = public.current_user_id());
 
 create or replace function public.notify_order_change()
 returns trigger
@@ -79,10 +91,9 @@ begin
       using errcode = '42501';
   end if;
 
-  update public.notifications
-     set read_at = coalesce(read_at, now()),
-         updated_at = now()
-   where id = p_notification_id;
+  insert into public.notification_reads (notification_id, user_id)
+  values (p_notification_id, v_actor)
+  on conflict (notification_id, user_id) do nothing;
 
   return true;
 end;

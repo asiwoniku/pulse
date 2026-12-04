@@ -42,6 +42,7 @@ Reads: `businesses`, `business_members`, `business_invitations` (staff only),
 | `capture_proof_of_delivery` | `p_order_id`, `p_delivered_to_name`, `p_signature_url?`, `p_photo_url?`, `p_otp_code?` | `orders` | not assigned driver; no artefact captured; OTP missing or wrong when required |
 | `set_driver_availability` | `p_status driver_status`, `p_driver_id?` | `drivers` | driver changing someone else's status; staff without rights; no driver profile linked to account |
 | `record_shipment_event` | `p_pulse_shipment_id text`, `p_event_type text`, `p_source_type text`, `p_idempotency_key text`, `p_source_reference?`, `p_occurred_at?`, `p_location?`, `p_latitude?`, `p_longitude?`, `p_evidence_refs?`, `p_metadata?` | `pulse_shipment_events` | caller cannot operate the carrier/originator workspace; unsupported event/source; invalid coordinates/evidence; idempotency key reused for a different event |
+| `mark_notification_read` | `p_notification_id uuid` | `boolean` | notification is missing or caller is neither its recipient nor a workspace operator |
 
 Reads: `orders` (embedded `customers`, `locations`, `driver_assignments`),
 `order_status_history` (append-only, ordered by `occurred_at`),
@@ -123,6 +124,15 @@ Division of labour (`status_requires_driver()` + `guard_order_status_change`):
   until a provider is wired.
 - `notifications.status`: `skipped` with `failure_reason` while no provider
   credential exists.
+- `notifications` also records in-app notices for order creation/status changes.
+  Their read receipts are per signed-in user; `mark_notification_read` stores an
+  acknowledgement without changing delivery/provider status.
+
+The partner portal reads `GET /api/notifications?business_id=<uuid>`. Each row
+includes `is_read`, derived from the signed-in user's `notification_reads` row;
+workspace operators may see shared notices, while recipients may see their own.
+The notification bell refreshes every 30 seconds. Selecting an unread notice
+records its read receipt before navigating to the shipment list.
 
 ## Realtime
 

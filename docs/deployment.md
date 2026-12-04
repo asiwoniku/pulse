@@ -141,9 +141,10 @@ These live in the dashboard and **cannot** be set from SQL or `.env`:
 
 ### 3. Migrations
 
-The coordinate-aware order-creation flow requires migration `0027` in addition to
-the schema already applied to the live project. Apply pending migrations before
-deploying clients that call `create_delivery_order_with_locations`:
+The coordinate-aware order-creation and in-app notification flows require
+migrations `0027` and `0028` in addition to the schema already applied to the live
+project. Apply pending migrations before deploying clients that call
+`create_delivery_order_with_locations` or `mark_notification_read`:
 
 ```bash
 supabase link --project-ref jqzsylkegjawhvlqaizj

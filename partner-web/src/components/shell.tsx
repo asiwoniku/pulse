@@ -304,7 +304,7 @@ export function TopBar({
     workspaceRecords.markNotificationRead(notificationId),
   )
   const entries = notifications.data?.notifications ?? []
-  const unreadCount = entries.filter((item: Record<string, unknown>) => !item.read_at).length
+  const unreadCount = entries.filter((item: Record<string, unknown>) => !item.is_read).length
 
   useEffect(() => {
     if (!businessId) return
@@ -396,14 +396,14 @@ export function TopBar({
                     <li key={String(item.id)}>
                       <button
                         type="button"
-                        className={`notification-item${item.read_at ? '' : ' notification-item--unread'}`}
+                        className={`notification-item${item.is_read ? '' : ' notification-item--unread'}`}
                         disabled={markRead.pending}
                         onClick={() => {
                           const openShipments = () => {
                             setNotificationsOpen(false)
                             navigate('/app/shipments')
                           }
-                          if (item.read_at) {
+                          if (item.is_read) {
                             openShipments()
                             return
                           }
@@ -418,7 +418,7 @@ export function TopBar({
                         <strong>{String(item.title ?? 'Notification')}</strong>
                         <span>{String(item.body ?? '')}</span>
                         <small>
-                          {item.read_at ? 'Read' : 'Unread'} · {String(item.channel ?? 'in-app')}
+                          {item.is_read ? 'Read' : 'Unread'} · {String(item.channel ?? 'in-app')}
                         </small>
                       </button>
                     </li>
