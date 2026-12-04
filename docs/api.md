@@ -9,6 +9,21 @@ a client that matches this file matches the database. Anything a client is
 tempted to compute itself is listed at the bottom as **server-derived** — do not
 reimplement it.
 
+## Rust PostgreSQL transition
+
+The Rust service can use a native SQLx/PostgreSQL path for `GET /api/businesses`,
+`GET /api/businesses/{business_id}/members`, and `GET /api/orders`. Set
+`DATABASE_URL` (or `SUPABASE_DB_URL`) alongside `SUPABASE_URL` and
+`SUPABASE_ANON_KEY` to enable it. The database connection must be allowed to
+assume the `authenticated` role. Requests validate the bearer token with
+Supabase Auth and run these reads with the verified user claims so PostgreSQL
+RLS remains authoritative.
+
+This is an incremental migration, not a full database cutover: other Rust
+service reads and writes still use the Supabase REST adapter. Keep database
+credentials server-side and do not point production traffic at the native path
+until it has been tested against the deployed schema and RLS policies.
+
 Calling convention: `POST {SUPABASE_URL}/rest/v1/rpc/<name>` with the user's
 `Authorization: Bearer <access_token>`, `apikey`, `Content-Type: application/json`,
 and a JSON body whose keys are the `p_*` parameter names. Reads are
